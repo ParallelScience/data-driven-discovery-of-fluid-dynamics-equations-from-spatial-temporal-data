@@ -1,0 +1,50 @@
+[
+  {
+    "Agent": "plan reviewer",
+    "Cost ($)": 0.0149457,
+    "Prompt Tokens": 11395.0,
+    "Completion Tokens": 548.0,
+    "Total Tokens": 11943.0,
+    "Model": "o3-mini-2025-01-31"
+  },
+  {
+    "Agent": "planner",
+    "Cost ($)": 0.108394,
+    "Prompt Tokens": 27083.0,
+    "Completion Tokens": 4519.0,
+    "Total Tokens": 31602.0,
+    "Model": "gemini-3.1-pro-preview"
+  },
+  {
+    "Agent": "reviewer response evaluator",
+    "Cost ($)": 0.0006485,
+    "Prompt Tokens": 386.0,
+    "Completion Tokens": 368.0,
+    "Total Tokens": 754.0,
+    "Model": "gemini-3.1-flash-lite-preview"
+  },
+  {
+    "Agent": "planner response evaluator",
+    "Cost ($)": 0.008251,
+    "Prompt Tokens": 4708.0,
+    "Completion Tokens": 4716.0,
+    "Total Tokens": 9424.0,
+    "Model": "gemini-3.1-flash-lite-preview"
+  },
+  {
+    "Agent": "plan setter",
+    "Cost ($)": 0.00826,
+    "Prompt Tokens": 4086.0,
+    "Completion Tokens": 11.0,
+    "Total Tokens": 4097.0,
+    "Model": "gpt-4.1-2025-04-14"
+  },
+  {
+    "Agent": "Total",
+    "Cost ($)": 0.1404992,
+    "Prompt Tokens": 47658.0,
+    "Completion Tokens": 10162.0,
+    "Total Tokens": 57820.0,
+    "Model": NaN
+  }
+]

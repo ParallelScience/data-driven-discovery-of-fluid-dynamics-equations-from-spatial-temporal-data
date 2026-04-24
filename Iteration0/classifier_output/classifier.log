@@ -1,0 +1,151 @@
+
+###### PROMPT BEGINS ########
+Human: You are a scientific paper classifier. Your task is to determine the most appropriate top-level arXiv archive for the following paper.
+
+**Paper Title:** Data-Driven Discovery of Fluid Dynamics Equations from Spatial-Temporal Data
+
+**Abstract:** Extracting fundamental physical laws from complex spatio-temporal data is a critical challenge in scientific discovery. This study addresses this by employing a data-driven sparse regression framework to identify the governing partial differential equations (PDEs) describing the evolution of a simulated fluid system. We utilized a 10-timestep, 128$^3$ grid dataset comprising density and three-component velocity fields. Spatial and temporal derivatives were computed using finite differences with periodic boundary conditions, and a comprehensive library of 43 candidate terms, including linear, non-linear, and differential operators, was constructed. The Least Absolute Shrinkage and Selection Operator (LASSO) regression, with cross-validated regularization, was applied to a subsampled and standardized dataset to identify parsimonious models for the temporal derivatives of density and each velocity component. For density, the model identified terms consistent with the continuity equation, specifically the advection of density and the divergence of the velocity field, despite a low R-squared score reflecting the minimal density variations in the system. For the velocity components, the models identified terms consistent with the incompressible Navier-Stokes equations, including convective acceleration, density gradient (acting as a pressure surrogate), and viscous diffusion. These models achieved R-squared scores ranging from 0.58 to 0.73 on unseen test data, indicating robust generalization. Quantitative and qualitative validation, encompassing spatial and temporal fit analyses and residual plots, confirmed the accuracy and physical consistency of the discovered equations. This work demonstrates the efficacy of sparse identification techniques in autonomously extracting interpretable physical laws from complex simulation data, aligning with classical fluid dynamics theory.
+
+**Archives:**
+- astro-ph: Astrophysics — cosmology, galaxies, stellar physics, planetary science, high-energy astrophysics, instrumentation
+- cond-mat: Condensed Matter — materials science, superconductivity, quantum gases, soft matter, statistical mechanics
+- cs: Computer Science — AI, machine learning, NLP, computer vision, algorithms, networking, security, software
+- econ: Economics — econometrics, general economics, theoretical economics
+- eess: Electrical Engineering and Systems Science — signal processing, image/video processing, audio/speech, control
+- gr-qc: General Relativity and Quantum Cosmology — gravitational physics, gravitational waves, black holes
+- hep-ex: High Energy Physics - Experiment — particle physics experiments, collider results
+- hep-lat: High Energy Physics - Lattice — lattice field theory, lattice QCD
+- hep-ph: High Energy Physics - Phenomenology — theoretical particle physics connected to experiment
+- hep-th: High Energy Physics - Theory — string theory, quantum field theory, supersymmetry
+- math: Mathematics — algebra, geometry, topology, analysis, probability, number theory, optimization
+- math-ph: Mathematical Physics — mathematical methods for physics problems
+- nlin: Nonlinear Sciences — chaos, pattern formation, solitons, integrable systems, self-organization
+- nucl-ex: Nuclear Experiment — experimental nuclear physics
+- nucl-th: Nuclear Theory — nuclear structure theory, hadron models, neutron stars
+- physics: Physics (General) — classical, computational, fluid dynamics, optics, plasma, applied, biological, chemical physics
+- q-bio: Quantitative Biology — biomolecules, genomics, neuroscience, populations, quantitative methods
+- q-fin: Quantitative Finance — computational finance, portfolio management, risk, pricing, trading
+- quant-ph: Quantum Physics — quantum information, computation, entanglement, foundations, optics
+- stat: Statistics — methodology, applications, machine learning (with statistical grounding), computation
+
+Select the single most appropriate archive for this paper. If the paper spans multiple fields, choose the one where the paper makes its primary contribution.
+
+###### PROMPT ENDS ########
+
+archive='physics' justification='The paper focuses on the application of computational methods to identify governing equations in fluid dynamics, which is a core topic within the physics archive.'
+###### PROMPT BEGINS ########
+Human: You are a scientific paper classifier. You have already determined that this paper belongs to the **physics** archive on arXiv. Now select the specific subcategory.
+
+**Paper Title:** Data-Driven Discovery of Fluid Dynamics Equations from Spatial-Temporal Data
+
+**Abstract:** Extracting fundamental physical laws from complex spatio-temporal data is a critical challenge in scientific discovery. This study addresses this by employing a data-driven sparse regression framework to identify the governing partial differential equations (PDEs) describing the evolution of a simulated fluid system. We utilized a 10-timestep, 128$^3$ grid dataset comprising density and three-component velocity fields. Spatial and temporal derivatives were computed using finite differences with periodic boundary conditions, and a comprehensive library of 43 candidate terms, including linear, non-linear, and differential operators, was constructed. The Least Absolute Shrinkage and Selection Operator (LASSO) regression, with cross-validated regularization, was applied to a subsampled and standardized dataset to identify parsimonious models for the temporal derivatives of density and each velocity component. For density, the model identified terms consistent with the continuity equation, specifically the advection of density and the divergence of the velocity field, despite a low R-squared score reflecting the minimal density variations in the system. For the velocity components, the models identified terms consistent with the incompressible Navier-Stokes equations, including convective acceleration, density gradient (acting as a pressure surrogate), and viscous diffusion. These models achieved R-squared scores ranging from 0.58 to 0.73 on unseen test data, indicating robust generalization. Quantitative and qualitative validation, encompassing spatial and temporal fit analyses and residual plots, confirmed the accuracy and physical consistency of the discovered equations. This work demonstrates the efficacy of sparse identification techniques in autonomously extracting interpretable physical laws from complex simulation data, aligning with classical fluid dynamics theory.
+
+**Methods (if available):** This section details the methodology employed for the data-driven discovery of governing partial differential equations (PDEs) from spatio-temporal fluid dynamics data. The approach involves data preprocessing, computation of spatial and temporal derivatives, construction of a comprehensive library of candidate terms, sparse regression using LASSO, and rigorous validation of the discovered equations.
+
+\subsection{Dataset description and preprocessing}
+The dataset utilized in this study consists of spatio-temporal data from a simulated fluid system, stored in a NumPy array with dimensions $(10, 4, 128, 128, 128)$. This corresponds to 10 time slices, 4 physical variables, and a $128 \times 128 \times 128$ spatial grid. The four physical variables are the three Cartesian components of the velocity field ($v_x, v_y, v_z$) and the fluid density ($\rho$). The spatial domain is a periodic box of length $L=1$ in each dimension, resulting in a grid spacing of $\Delta x = \Delta y = \Delta z = L/N = 1/128$.
+
+To prepare the data for regression, all spatial dimensions (128x128x128) and the valid time slices (from $t=1$ to $t=8$, inclusive, due to central differencing for temporal derivatives) were flattened into a single "sample" dimension. This resulted in a large number of space-time points, from which a random subsample of 200,000 points was extracted for computational efficiency. This subsampled dataset was then partitioned into training (80\%) and testing (20\%) sets to evaluate the generalization capability of the models. Prior to regression, all features in the dataset were standardized to have zero mean and unit variance, a crucial step for regularized regression to ensure equitable penalization across features with varying magnitudes.
+
+\subsection{Derivative computation}
+Accurate computation of spatial and temporal derivatives is fundamental for constructing the feature library. Given the periodic boundary conditions of the simulated domain, all derivatives were computed using second-order central difference schemes.
+
+For spatial derivatives, the grid spacing was $\Delta x = 1/128$.
+\begin{itemize}
+    \item \textbf{First spatial derivatives}: For a field $\phi$, the first derivative with respect to $x$ was approximated as:
+    $$ \frac{\partial \phi}{\partial x}(i) \approx \frac{\phi(i+1) - \phi(i-1)}{2\Delta x} $$
+    Similar approximations were used for $\frac{\partial \phi}{\partial y}$ and $\frac{\partial \phi}{\partial z}$.
+    \item \textbf{Second spatial derivatives (Laplacian components)}: The second derivative with respect to $x$ was approximated as:
+    $$ \frac{\partial^2 \phi}{\partial x^2}(i) \approx \frac{\phi(i+1) - 2\phi(i) + \phi(i-1)}{(\Delta x)^2} $$
+    Similar approximations were used for $\frac{\partial^2 \phi}{\partial y^2}$ and $\frac{\partial^2 \phi}{\partial z^2}$.
+    \item \textbf{Full Laplacian}: The full Laplacian operator was computed as the sum of its components:
+    $$ \nabla^2 \phi = \frac{\partial^2 \phi}{\partial x^2} + \frac{\partial^2 \phi}{\partial y^2} + \frac{\partial^2 \phi}{\partial z^2} $$
+    \item \textbf{Divergence of velocity}: The divergence of the velocity field $\mathbf{v} = (v_x, v_y, v_z)$ was calculated as:
+    $$ \nabla \cdot \mathbf{v} = \frac{\partial v_x}{\partial x} + \frac{\partial v_y}{\partial y} + \frac{\partial v_z}{\partial z} $$
+    \item \textbf{Curl of velocity}: The components of the curl of the velocity field were computed as:
+    $$ (\nabla \times \mathbf{v})_x = \frac{\partial v_z}{\partial y} - \frac{\partial v_y}{\partial z} $$
+    $$ (\nabla \times \mathbf{v})_y = \frac{\partial v_x}{\partial z} - \frac{\partial v_z}{\partial x} $$
+    $$ (\nabla \times \mathbf{v})_z = \frac{\partial v_y}{\partial x} - \frac{\partial v_x}{\partial y} $$
+\end{itemize}
+
+For temporal derivatives, a uniform time step of $\Delta t = 1$ (in arbitrary units) was assumed between consecutive time slices.
+\begin{itemize}
+    \item \textbf{Temporal derivatives}: For each variable $\phi$, the temporal derivative was calculated using a central difference scheme:
+    $$ \frac{\partial \phi}{\partial t}(t) \approx \frac{\phi(t+\Delta t) - \phi(t-\Delta t)}{2\Delta t} $$
+    This scheme allowed for the computation of temporal derivatives for time slices $t=1$ through $t=8$.
+\end{itemize}
+
+\subsection{Feature library construction}
+A comprehensive library of 43 candidate mathematical terms was constructed for each space-time point. These terms represent potential components of the governing PDEs and were generated from the original variables and their computed spatial derivatives. The library included:
+\begin{itemize}
+    \item \textbf{Original variables}: $\rho, v_x, v_y, v_z$.
+    \item \textbf{Products of variables}: $\rho^2, v_x^2, v_y^2, v_z^2, \rho v_x, \rho v_y, \rho v_z, v_x v_y, v_x v_z, v_y v_z$.
+    \item \textbf{First spatial derivatives}: $\frac{\partial \rho}{\partial x}, \frac{\partial \rho}{\partial y}, \frac{\partial \rho}{\partial z}$, and similarly for $v_x, v_y, v_z$.
+    \item \textbf{Full convective terms}:
+    $$ \mathbf{v} \cdot \nabla \rho = v_x \frac{\partial \rho}{\partial x} + v_y \frac{\partial \rho}{\partial y} + v_z \frac{\partial \rho}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_x = v_x \frac{\partial v_x}{\partial x} + v_y \frac{\partial v_x}{\partial y} + v_z \frac{\partial v_x}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_y = v_x \frac{\partial v_y}{\partial x} + v_y \frac{\partial v_y}{\partial y} + v_z \frac{\partial v_y}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_z = v_x \frac{\partial v_z}{\partial x} + v_y \frac{\partial v_z}{\partial y} + v_z \frac{\partial v_z}{\partial z} $$
+    \item \textbf{Second spatial derivatives (Laplacians)}: $\nabla^2 \rho, \nabla^2 v_x, \nabla^2 v_y, \nabla^2 v_z$.
+    \item \textbf{Density-weighted Laplacians}: $\rho \nabla^2 \rho, \rho \nabla^2 v_x, \rho \nabla^2 v_y, \rho \nabla^2 v_z$.
+    \item \textbf{Divergence of velocity}: $\nabla \cdot \mathbf{v}$.
+    \item \textbf{Density-weighted divergence}: $\rho (\nabla \cdot \mathbf{v})$.
+    \item \textbf{Curl of velocity components}: $(\nabla \times \mathbf{v})_x, (\nabla \times \mathbf{v})_y, (\nabla \times \mathbf{v})_z$.
+\end{itemize}
+These features were organized into a 2D matrix, where each row represented a space-time sample and each column corresponded to a candidate feature.
+
+\subsection{Sparse regression for equation discovery}
+The Least Absolute Shrinkage and Selection Operator (LASSO) regression was employed to identify the most parsimonious set of terms governing the temporal evolution of each variable. For each of the four target temporal derivatives ($\frac{\partial \rho}{\partial t}$, $\frac{\partial v_x}{\partial t}$, $\frac{\partial v_y}{\partial t}$, $\frac{\partial v_z}{\partial t}$), the following procedure was applied:
+\begin{itemize}
+    \item \textbf{Optimal regularization parameter selection}: The optimal regularization parameter ($\alpha$) for the LASSO model was determined using 5-fold cross-validation on the training data. This process, implemented via `LassoCV`, automatically selects the $\alpha$ value that minimizes the mean squared error (MSE) across the validation folds, ensuring robust model selection and preventing overfitting.
+    \item \textbf{Sparse regression}: With the optimal $\alpha$ identified, LASSO regression was performed on the training data. The $L_1$ penalty inherent in LASSO drives the coefficients of irrelevant or redundant terms to exactly zero, thereby promoting sparsity and yielding interpretable physical equations.
+\end{itemize}
+The identified non-zero coefficients and their corresponding features formed the discovered governing equations for each target variable.
+
+\subsection{Model validation and evaluation}
+The accuracy, robustness, and generalization capability of the discovered equations were rigorously assessed using both quantitative metrics and qualitative analyses on both the training and unseen test datasets.
+\begin{itemize}
+    \item \textbf{Quantitative metrics}:
+    \begin{itemize}
+        \item \textbf{Mean Squared Error (MSE)}: Calculated between the predicted and actual temporal derivatives for both the training and test sets to quantify prediction accuracy.
+        \item \textbf{R-squared ($R^2$) score}: Quantified the proportion of variance in the actual temporal derivatives that is predictable from the discovered equation, for both the training and test sets.
+    \end{itemize}
+    \item \textbf{Qualitative validation}:
+    \begin{itemize}
+        \item \textbf{Scatter plots}: Generated by plotting actual temporal derivatives against predicted temporal derivatives for all samples in both the training and test sets, providing a global view of model performance.
+        \item \textbf{Residual analysis}: Included scatter plots of residuals (actual - predicted) against predicted values, and histograms of residuals, to identify systematic biases, non-linearities, or heteroscedasticity.
+        \item \textbf{Temporal fit plots}: Visualized the actual and predicted temporal derivatives over time at specific spatial points (e.g., the center of the box) to assess local temporal fidelity.
+        \item \textbf{Spatial fit plots}: Reconstructed and visualized the spatial distribution of actual and predicted temporal derivatives on a 2D plane (e.g., x-y at z=0.5L) at a representative time slice (e.g., t=5) to evaluate spatial accuracy.
+        \item \textbf{Term contribution plots}: Displayed the spatial distribution of individual terms within each discovered equation on a 2D plane, providing insights into the dominant physical mechanisms in different regions of the system.
+    \end{itemize}
+\end{itemize}
+
+**Available subcategories in physics:**
+- physics.acc-ph: Accelerator Physics — Accelerator theory and simulation. Accelerator technology. Accelerator experiments. Beam physics, beam dynamics.
+- physics.ao-ph: Atmospheric and Oceanic Physics — Atmospheric and oceanic physics and physical chemistry, biogeophysics, and climate science.
+- physics.app-ph: Applied Physics — Applications of physics to new technology, including electronic devices, optics, photonics, energy harvesting.
+- physics.atm-clus: Atomic and Molecular Clusters — Atomic and molecular clusters, nanoparticles: geometric, electronic, optical, chemical properties.
+- physics.atom-ph: Atomic Physics — Atomic and molecular structure, spectra, collisions, and data. Atoms and molecules in external fields, precision measurements.
+- physics.bio-ph: Biological Physics — Molecular biophysics, cellular biophysics, neurological biophysics, membrane biophysics, single-molecule physics.
+- physics.chem-ph: Chemical Physics — Experimental, computational, and theoretical physics of atoms, molecules, and clusters involving chemical processes.
+- physics.class-ph: Classical Physics — Newtonian and relativistic dynamics; many particle systems; planetary motions; pendulums; acoustics; thermodynamics.
+- physics.comp-ph: Computational Physics — All aspects of computational science applied to physics, numerical methods, simulation, high-performance computing.
+- physics.data-an: Data Analysis, Statistics and Probability — Methods, software and hardware for physics data analysis: data processing and storage, statistical methods.
+- physics.ed-ph: Physics Education — Report of results of a research study, laboratory experience, assessment or classroom practice in physics education.
+- physics.flu-dyn: Fluid Dynamics — Turbulence, instabilities, incompressible/compressible flows, reacting flows, multiphase flows.
+- physics.gen-ph: General Physics — General physics topics not fitting other physics categories.
+- physics.geo-ph: Geophysics — Atmospheric physics. Biogeosciences. Computational geophysics. Seismology, tectonics, volcanology.
+- physics.hist-ph: History and Philosophy of Physics — History and philosophy of all branches of physics, astrophysics, and cosmology.
+- physics.ins-det: Instrumentation and Detectors — Instrumentation and detectors for research in natural science, including optical, molecular, nuclear, and particle physics.
+- physics.med-ph: Medical Physics — Radiation therapy. Radiation dosimetry. Biomedical imaging modelling. Reconstruction, image processing.
+- physics.optics: Optics — Adaptive, astronomical, fiber, quantum, and laser optics. Nonlinear optics, optical materials.
+- physics.plasm-ph: Plasma Physics — Fundamental plasma physics. Magnetically confined plasmas. High energy density plasmas. Plasma diagnostics.
+- physics.pop-ph: Popular Physics — Popular physics topics and science communication.
+- physics.soc-ph: Physics and Society — Structure, dynamics and collective behavior of societies and groups. Quantitative analysis of social networks.
+- physics.space-ph: Space Physics — Space plasma physics. Heliophysics. Space weather. Planetary magnetospheres, ionospheres, radiation belts.
+
+Select one primary subcategory and up to 3 secondary subcategories (from any archive) that also apply. The primary must be from the list above. Secondary categories may come from any arXiv category if the paper is interdisciplinary.
+
+###### PROMPT ENDS ########
+
+primary_category='physics.flu-dyn' secondary_categories=['physics.comp-ph', 'physics.data-an', 'cs.LG'] justification='The paper focuses on the discovery of fluid dynamics equations (Navier-Stokes) from data, which is the core subject of physics.flu-dyn. It utilizes computational simulation and numerical methods (physics.comp-ph), data-driven sparse regression techniques (physics.data-an), and machine learning methodologies (cs.LG).'

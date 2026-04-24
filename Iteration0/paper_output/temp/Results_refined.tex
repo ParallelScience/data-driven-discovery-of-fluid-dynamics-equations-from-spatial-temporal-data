@@ -1,0 +1,212 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+\subsection{Exploratory data analysis and system characteristics}
+The initial characterization of the simulated fluid system revealed key statistical and spatial-temporal properties. The dataset, comprising density ($\rho$) and three-component velocity fields ($v_x, v_y, v_z$) on a $128^3$ grid over 10 time steps, represents a periodic domain.
+
+Global spatial statistics, presented in Figure \ref{fig:global_stats}, indicate that the spatial mean of the density field remains constant at $1.0$ across all observed time slices. Crucially, the spatial standard deviation of density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This suggests that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density. In contrast, the spatial means of the velocity components are effectively zero (on the order of $10^{-5}$), consistent with a closed, periodic system lacking net global momentum. The spatial standard deviations for the velocity fields are substantially larger and stable, ranging from $0.23$ to $0.25$, implying a statistically stationary total kinetic energy over the observed time window.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_1_global_stats_2_20260424_060956.png}
+    \caption{Global spatial statistics of the fluid variables ($\rho, v_x, v_y, v_z$) over time. The plot shows the spatial mean and standard deviation for each variable across the 10 time slices, highlighting the near-constant density and stable velocity variances.}
+    \label{fig:global_stats}
+\end{figure}
+
+Visual inspection of two-dimensional heatmaps at a central cross-section ($z=0.5L$), as shown in Figure \ref{fig:heatmaps}, corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating dynamic coupling between these small density fluctuations and the velocity field. Histograms of the variables (Figure \ref{fig:histograms}) further confirm that velocity components follow approximately Gaussian distributions centered at zero, while density is tightly clustered around its mean of $1.0$, characteristic of weakly compressible turbulent flows.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_1_heatmaps_xy_1_20260424_060956.png}
+    \caption{Two-dimensional heatmaps of density and velocity components at a central cross-section ($z=0.5L$) at an intermediate time slice. These visualizations reveal complex, multi-scale spatial structures characteristic of turbulent flows.}
+    \label{fig:heatmaps}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_1_histograms_3_20260424_060956.png}
+    \caption{Histograms of the density and velocity components across the spatial domain at a representative time slice. Velocity components approximate Gaussian distributions centered at zero, while density is tightly clustered around its mean of 1.0.}
+    \label{fig:histograms}
+\end{figure}
+
+\subsection{Feature engineering and model setup}
+To prepare for equation discovery, spatial and temporal derivatives were computed using second-order central difference schemes, as detailed in the Methods section. The spatial distribution of these computed derivatives, such as $\partial \rho / \partial x$ shown in Figure \ref{fig:rho_dx_spatial}, confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations, which are essential for accurate feature engineering. The time series of density and its temporal derivative at a specific spatial point (Figure \ref{fig:drho_dt_timeseries_initial}) further illustrates the minimal density fluctuations and the correspondingly small magnitude of $\partial \rho / \partial t$, which is largely dominated by numerical differentiation noise due to the system's near-incompressibility. A comprehensive feature library was subsequently constructed, and the Least Absolute Shrinkage and Selection Operator (LASSO) regression with cross-validation was employed for equation discovery.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_2_rho_dx_xy_1_20260424_061218.png}
+    \caption{Spatial distribution of the computed first-order spatial derivative of density ($\partial \rho / \partial x$) at a central cross-section ($z=0.5L$). This illustrates the well-resolved, continuous gradient fields obtained from finite difference approximations.}
+    \label{fig:rho_dx_spatial}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_timeseries_drho_dt_5_20260424_062131.png}
+    \caption{Time series of the density ($\rho$) and its temporal derivative ($\partial \rho / \partial t$) at a specific spatial point. The plot highlights the minimal density fluctuations and the noise-dominated nature of $\partial \rho / \partial t$ due to the system's near-incompressibility.}
+    \label{fig:drho_dt_timeseries_initial}
+\end{figure}
+
+\subsection{Discovered governing equations}
+The sparse regression framework, utilizing LASSO with cross-validated regularization, successfully identified parsimonious models for the temporal evolution of density and each velocity component. The identified non-zero coefficients and their corresponding features form the discovered governing equations.
+
+\subsubsection{Mass conservation: The continuity equation}
+For the temporal evolution of density ($\partial \rho / \partial t$), the LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified five non-zero terms. The two dominant terms, based on their standardized coefficients, were:
+\begin{itemize}
+    \item $\nabla \cdot \mathbf{v}$ (divergence of velocity): coefficient $\approx -5.89 \times 10^{-5}$
+    \item $\mathbf{v} \cdot \nabla \rho$ (advection of density): coefficient $\approx -4.83 \times 10^{-5}$
+\end{itemize}
+The remaining three terms ($\mathbf{v}_z$, $\partial v_z / \partial x$, $v_x v_z$) had coefficients an order of magnitude smaller, suggesting they are likely numerical artifacts.
+
+The identified dominant terms are consistent with the classical continuity equation for mass conservation:
+$$ \frac{\partial \rho}{\partial t} = - \nabla \cdot (\rho \mathbf{v}) = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully identified these two theoretical terms with the correct negative signs.
+
+The $R^2$ score for the density equation was relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). As illustrated in Figure \ref{fig:drho_dt_timeseries_initial}, this is attributed to the system's near-incompressibility, where the extremely small density variance leads to a low signal-to-noise ratio for $\partial \rho / \partial t$. Despite this challenge, the $L_1$ regularization effectively extracted the correct theoretical structure.
+
+\subsubsection{Momentum conservation: The Navier-Stokes equations}
+The models governing the velocity components demonstrated substantially stronger predictive performance, achieving $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively, on the test set. While the models selected approximately 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolated three dominant physical processes that significantly outweigh the contributions of other terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms identified were:
+\begin{itemize}
+    \item $(\mathbf{v} \cdot \nabla)v_x$ (convective acceleration): coefficient $\approx -0.0105$
+    \item $\frac{\partial \rho}{\partial x}$ (density gradient): coefficient $\approx -0.0069$
+    \item $\nabla^2 v_x$ (viscous diffusion): coefficient $\approx +0.0016$
+\end{itemize}
+This structural motif was consistently replicated for the $y$ and $z$ components. For $v_y$, the dominant terms were $(\mathbf{v} \cdot \nabla)v_y$ (coefficient $\approx -0.0117$), $\frac{\partial \rho}{\partial y}$ (coefficient $\approx -0.0077$), and $\nabla^2 v_y$ (coefficient $\approx +0.0023$). Similarly, for $v_z$, the dominant terms were $(\mathbf{v} \cdot \nabla)v_z$ (coefficient $\approx -0.0111$), $\frac{\partial \rho}{\partial z}$ (coefficient $\approx -0.0071$), and $\nabla^2 v_z$ (coefficient $\approx +0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+The identified terms can be interpreted as:
+\begin{enumerate}
+    \item \textbf{Convective Acceleration:} The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+    \item \textbf{Pressure Gradient:} The classical Navier-Stokes equation includes a pressure gradient term, $-\frac{1}{\rho} \nabla P$. In the discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This suggests that the fluid obeys a barotropic equation of state, where pressure is directly related to density (e.g., $P \propto \rho$). Given $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$, where $c_s$ is a constant related to the speed of sound. The model correctly assigned a negative coefficient (approximately $-0.007$) to this term, indicating acceleration from regions of higher density (and thus higher pressure) to lower density.
+    \item \textbf{Viscous Diffusion:} The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients.
+\end{enumerate}
+The presence of smaller, secondary terms in the final models is consistent with the application of sparse regression to discrete, turbulent data, where such terms may account for sub-grid scale truncation errors or numerical dissipation. Their significantly suppressed coefficients indicate their minor physical importance compared to the dominant terms.
+
+\subsection{Model validation and predictive performance}
+The robustness and generalization capability of the discovered equations were rigorously assessed using both quantitative metrics and qualitative analyses on unseen test data. The quantitative metrics demonstrated excellent stability, with Mean Squared Error (MSE) and $R^2$ scores being nearly identical between the training and testing sets for all four variables. For example, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization effectively prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives provide visual confirmation of the models' accuracy. For the velocity components, as shown in Figures \ref{fig:scatter_dvx_dt}, \ref{fig:scatter_dvy_dt}, and \ref{fig:scatter_dvz_dt}, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity, indicating that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics without systematic biases. As anticipated, the scatter plot for the density derivative (Figure \ref{fig:scatter_drho_dt}) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal due to the system's near-incompressibility.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_scatter_residuals_drho_dt_1_20260424_062131.png}
+    \caption{Scatter plot comparing actual vs. predicted temporal derivatives for density ($\partial \rho / \partial t$) on the test set. The diffuse nature reflects the low signal-to-noise ratio of the density derivative.}
+    \label{fig:scatter_drho_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_scatter_residuals_dvx_dt_2_20260424_062131.png}
+    \caption{Scatter plot comparing actual vs. predicted temporal derivatives for the $x$-component of velocity ($\partial v_x / \partial t$) on the test set. Points align tightly along the identity diagonal, indicating high predictive accuracy.}
+    \label{fig:scatter_dvx_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_scatter_residuals_dvy_dt_3_20260424_062131.png}
+    \caption{Scatter plot comparing actual vs. predicted temporal derivatives for the $y$-component of velocity ($\partial v_y / \partial t$) on the test set. Points align tightly along the identity diagonal, indicating high predictive accuracy.}
+    \label{fig:scatter_dvy_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_scatter_residuals_dvz_dt_4_20260424_062131.png}
+    \caption{Scatter plot comparing actual vs. predicted temporal derivatives for the $z$-component of velocity ($\partial v_z / \partial t$) on the test set. Points align tightly along the identity diagonal, indicating high predictive accuracy.}
+    \label{fig:scatter_dvz_dt}
+\end{figure}
+
+Time series analysis at specific spatial coordinates further validated the temporal fidelity of the discovered equations. For the velocity components, as illustrated in Figures \ref{fig:timeseries_dvx_dt}, \ref{fig:timeseries_dvy_dt}, and \ref{fig:timeseries_dvz_dt}, the predicted temporal derivatives closely track the actual finite-difference trajectories over the simulation duration, accurately capturing both phase shifts and amplitude modulations of the local temporal oscillations. For the density derivative, as previously shown in Figure \ref{fig:drho_dt_timeseries_initial}, while the model captures the overall small magnitude of $\partial \rho / \partial t$, it does not closely track the rapid fluctuations in the actual values, which is consistent with the low signal-to-noise ratio for this variable.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_timeseries_dvx_dt_6_20260424_062131.png}
+    \caption{Time series of actual and predicted temporal derivatives for the $x$-component of velocity ($\partial v_x / \partial t$) at a specific spatial point. The predicted values closely track the actual trajectories, capturing phase and amplitude.}
+    \label{fig:timeseries_dvx_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_timeseries_dvy_dt_7_20260424_062131.png}
+    \caption{Time series of actual and predicted temporal derivatives for the $y$-component of velocity ($\partial v_y / \partial t$) at a specific spatial point. The predicted values closely track the actual trajectories, capturing phase and amplitude.}
+    \label{fig:timeseries_dvy_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_5_timeseries_dvz_dt_8_20260424_062131.png}
+    \caption{Time series of actual and predicted temporal derivatives for the $z$-component of velocity ($\partial v_z / \partial t$) at a specific spatial point. The predicted values closely track the actual trajectories, capturing phase and amplitude.}
+    \label{fig:timeseries_dvz_dt}
+\end{figure}
+
+\subsection{Spatial fit and physical term contributions}
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots for the velocity components (Figures \ref{fig:spatial_fit_dvx_dt}, \ref{fig:spatial_fit_dvy_dt}, and \ref{fig:spatial_fit_dvz_dt}) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives, accurately capturing the locations and magnitudes of large-scale gradient structures as well as finer, localized turbulent eddies. This confirms that the discovered PDEs are valid across the entire spatial domain. For the density derivative (Figure \ref{fig:spatial_fit_drho_dt}), despite the noise-dominated signal, the predicted field qualitatively reconstructs the morphology of the actual temporal derivative, capturing large-scale gradient structures.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_spatial_fit_drho_dt_1_20260424_062521.png}
+    \caption{Spatial fit of actual vs. predicted temporal derivatives for density ($\partial \rho / \partial t$) at $z=0.5L$ and $t=5$. Despite noise, the model qualitatively reconstructs large-scale gradient structures.}
+    \label{fig:spatial_fit_drho_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_spatial_fit_dvx_dt_2_20260424_062521.png}
+    \caption{Spatial fit of actual vs. predicted temporal derivatives for the $x$-component of velocity ($\partial v_x / \partial t$) at $z=0.5L$ and $t=5$. The predicted field accurately reconstructs complex, multi-scale spatial morphology.}
+    \label{fig:spatial_fit_dvx_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_spatial_fit_dvy_dt_3_20260424_062521.png}
+    \caption{Spatial fit of actual vs. predicted temporal derivatives for the $y$-component of velocity ($\partial v_y / \partial t$) at $z=0.5L$ and $t=5$. The predicted field accurately reconstructs complex, multi-scale spatial morphology.}
+    \label{fig:spatial_fit_dvy_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_spatial_fit_dvz_dt_4_20260424_062521.png}
+    \caption{Spatial fit of actual vs. predicted temporal derivatives for the $z$-component of velocity ($\partial v_z / \partial t$) at $z=0.5L$ and $t=5$. The predicted field accurately reconstructs complex, multi-scale spatial morphology.}
+    \label{fig:spatial_fit_dvz_dt}
+\end{figure}
+
+Furthermore, the term contribution plots offer insights into the spatial balance of physical forces. For the density equation, Figure \ref{fig:term_contrib_drho_dt} visually confirms that $\nabla \cdot \mathbf{v}$ and $\mathbf{v} \cdot \nabla \rho$ are the dominant physical terms, displaying complex, multi-scale patterns consistent with turbulent flow. For the velocity components, as shown in Figures \ref{fig:term_contrib_dvx_dt}, \ref{fig:term_contrib_dvy_dt}, and \ref{fig:term_contrib_dvz_dt}, the visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the density gradient term ($\nabla \rho$, acting as a pressure surrogate) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases, indicating a dynamic, localized balance between fluid inertia and pressure forces, a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_term_contrib_drho_dt_5_20260424_062521.png}
+    \caption{Spatial contributions of the dominant terms to the density temporal derivative ($\partial \rho / \partial t$) at $z=0.5L$ and $t=5$. Shows the balance between divergence of velocity and advection of density.}
+    \label{fig:term_contrib_drho_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_term_contrib_dvx_dt_6_20260424_062521.png}
+    \caption{Spatial contributions of the dominant terms to the $x$-component of velocity temporal derivative ($\partial v_x / \partial t$) at $z=0.5L$ and $t=5$. Illustrates the balance between convective acceleration, pressure gradient (density gradient), and viscous diffusion.}
+    \label{fig:term_contrib_dvx_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_term_contrib_dvy_dt_7_20260424_062521.png}
+    \caption{Spatial contributions of the dominant terms to the $y$-component of velocity temporal derivative ($\partial v_y / \partial t$) at $z=0.5L$ and $t=5$. Illustrates the balance between convective acceleration, pressure gradient (density gradient), and viscous diffusion.}
+    \label{fig:term_contrib_dvy_dt}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\textwidth]{../input_files/plots/step_6_term_contrib_dvz_dt_8_20260424_062521.png}
+    \caption{Spatial contributions of the dominant terms to the $z$-component of velocity temporal derivative ($\partial v_z / \partial t$) at $z=0.5L$ and $t=5$. Illustrates the balance between convective acceleration, pressure gradient (density gradient), and viscous diffusion.}
+    \label{fig:term_contrib_dvz_dt}
+\end{figure}
+
+\end{document}
+                

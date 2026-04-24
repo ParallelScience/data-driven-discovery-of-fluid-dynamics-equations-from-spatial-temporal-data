@@ -1,0 +1,92 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+This section details the methodology employed for the data-driven discovery of governing partial differential equations (PDEs) from spatio-temporal fluid dynamics data. The approach involves data preprocessing, computation of spatial and temporal derivatives, construction of a comprehensive library of candidate terms, sparse regression using LASSO, and rigorous validation of the discovered equations.
+
+\subsection{Dataset description and preprocessing}
+The dataset utilized in this study consists of spatio-temporal data from a simulated fluid system, stored in a NumPy array with dimensions $(10, 4, 128, 128, 128)$. This corresponds to 10 time slices, 4 physical variables, and a $128 \times 128 \times 128$ spatial grid. The four physical variables are the three Cartesian components of the velocity field ($v_x, v_y, v_z$) and the fluid density ($\rho$). The spatial domain is a periodic box of length $L=1$ in each dimension, resulting in a grid spacing of $\Delta x = \Delta y = \Delta z = L/N = 1/128$.
+
+To prepare the data for regression, all spatial dimensions (128x128x128) and the valid time slices (from $t=1$ to $t=8$, inclusive, due to central differencing for temporal derivatives) were flattened into a single "sample" dimension. This resulted in a large number of space-time points, from which a random subsample of 200,000 points was extracted for computational efficiency. This subsampled dataset was then partitioned into training (80\%) and testing (20\%) sets to evaluate the generalization capability of the models. Prior to regression, all features in the dataset were standardized to have zero mean and unit variance, a crucial step for regularized regression to ensure equitable penalization across features with varying magnitudes.
+
+\subsection{Derivative computation}
+Accurate computation of spatial and temporal derivatives is fundamental for constructing the feature library. Given the periodic boundary conditions of the simulated domain, all derivatives were computed using second-order central difference schemes.
+
+For spatial derivatives, the grid spacing was $\Delta x = 1/128$.
+\begin{itemize}
+    \item \textbf{First spatial derivatives}: For a field $\phi$, the first derivative with respect to $x$ was approximated as:
+    $$ \frac{\partial \phi}{\partial x}(i) \approx \frac{\phi(i+1) - \phi(i-1)}{2\Delta x} $$
+    Similar approximations were used for $\frac{\partial \phi}{\partial y}$ and $\frac{\partial \phi}{\partial z}$.
+    \item \textbf{Second spatial derivatives (Laplacian components)}: The second derivative with respect to $x$ was approximated as:
+    $$ \frac{\partial^2 \phi}{\partial x^2}(i) \approx \frac{\phi(i+1) - 2\phi(i) + \phi(i-1)}{(\Delta x)^2} $$
+    Similar approximations were used for $\frac{\partial^2 \phi}{\partial y^2}$ and $\frac{\partial^2 \phi}{\partial z^2}$.
+    \item \textbf{Full Laplacian}: The full Laplacian operator was computed as the sum of its components:
+    $$ \nabla^2 \phi = \frac{\partial^2 \phi}{\partial x^2} + \frac{\partial^2 \phi}{\partial y^2} + \frac{\partial^2 \phi}{\partial z^2} $$
+    \item \textbf{Divergence of velocity}: The divergence of the velocity field $\mathbf{v} = (v_x, v_y, v_z)$ was calculated as:
+    $$ \nabla \cdot \mathbf{v} = \frac{\partial v_x}{\partial x} + \frac{\partial v_y}{\partial y} + \frac{\partial v_z}{\partial z} $$
+    \item \textbf{Curl of velocity}: The components of the curl of the velocity field were computed as:
+    $$ (\nabla \times \mathbf{v})_x = \frac{\partial v_z}{\partial y} - \frac{\partial v_y}{\partial z} $$
+    $$ (\nabla \times \mathbf{v})_y = \frac{\partial v_x}{\partial z} - \frac{\partial v_z}{\partial x} $$
+    $$ (\nabla \times \mathbf{v})_z = \frac{\partial v_y}{\partial x} - \frac{\partial v_x}{\partial y} $$
+\end{itemize}
+
+For temporal derivatives, a uniform time step of $\Delta t = 1$ (in arbitrary units) was assumed between consecutive time slices.
+\begin{itemize}
+    \item \textbf{Temporal derivatives}: For each variable $\phi$, the temporal derivative was calculated using a central difference scheme:
+    $$ \frac{\partial \phi}{\partial t}(t) \approx \frac{\phi(t+\Delta t) - \phi(t-\Delta t)}{2\Delta t} $$
+    This scheme allowed for the computation of temporal derivatives for time slices $t=1$ through $t=8$.
+\end{itemize}
+
+\subsection{Feature library construction}
+A comprehensive library of 43 candidate mathematical terms was constructed for each space-time point. These terms represent potential components of the governing PDEs and were generated from the original variables and their computed spatial derivatives. The library included:
+\begin{itemize}
+    \item \textbf{Original variables}: $\rho, v_x, v_y, v_z$.
+    \item \textbf{Products of variables}: $\rho^2, v_x^2, v_y^2, v_z^2, \rho v_x, \rho v_y, \rho v_z, v_x v_y, v_x v_z, v_y v_z$.
+    \item \textbf{First spatial derivatives}: $\frac{\partial \rho}{\partial x}, \frac{\partial \rho}{\partial y}, \frac{\partial \rho}{\partial z}$, and similarly for $v_x, v_y, v_z$.
+    \item \textbf{Full convective terms}:
+    $$ \mathbf{v} \cdot \nabla \rho = v_x \frac{\partial \rho}{\partial x} + v_y \frac{\partial \rho}{\partial y} + v_z \frac{\partial \rho}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_x = v_x \frac{\partial v_x}{\partial x} + v_y \frac{\partial v_x}{\partial y} + v_z \frac{\partial v_x}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_y = v_x \frac{\partial v_y}{\partial x} + v_y \frac{\partial v_y}{\partial y} + v_z \frac{\partial v_y}{\partial z} $$
+    $$ (\mathbf{v} \cdot \nabla) v_z = v_x \frac{\partial v_z}{\partial x} + v_y \frac{\partial v_z}{\partial y} + v_z \frac{\partial v_z}{\partial z} $$
+    \item \textbf{Second spatial derivatives (Laplacians)}: $\nabla^2 \rho, \nabla^2 v_x, \nabla^2 v_y, \nabla^2 v_z$.
+    \item \textbf{Density-weighted Laplacians}: $\rho \nabla^2 \rho, \rho \nabla^2 v_x, \rho \nabla^2 v_y, \rho \nabla^2 v_z$.
+    \item \textbf{Divergence of velocity}: $\nabla \cdot \mathbf{v}$.
+    \item \textbf{Density-weighted divergence}: $\rho (\nabla \cdot \mathbf{v})$.
+    \item \textbf{Curl of velocity components}: $(\nabla \times \mathbf{v})_x, (\nabla \times \mathbf{v})_y, (\nabla \times \mathbf{v})_z$.
+\end{itemize}
+These features were organized into a 2D matrix, where each row represented a space-time sample and each column corresponded to a candidate feature.
+
+\subsection{Sparse regression for equation discovery}
+The Least Absolute Shrinkage and Selection Operator (LASSO) regression was employed to identify the most parsimonious set of terms governing the temporal evolution of each variable. For each of the four target temporal derivatives ($\frac{\partial \rho}{\partial t}$, $\frac{\partial v_x}{\partial t}$, $\frac{\partial v_y}{\partial t}$, $\frac{\partial v_z}{\partial t}$), the following procedure was applied:
+\begin{itemize}
+    \item \textbf{Optimal regularization parameter selection}: The optimal regularization parameter ($\alpha$) for the LASSO model was determined using 5-fold cross-validation on the training data. This process, implemented via `LassoCV`, automatically selects the $\alpha$ value that minimizes the mean squared error (MSE) across the validation folds, ensuring robust model selection and preventing overfitting.
+    \item \textbf{Sparse regression}: With the optimal $\alpha$ identified, LASSO regression was performed on the training data. The $L_1$ penalty inherent in LASSO drives the coefficients of irrelevant or redundant terms to exactly zero, thereby promoting sparsity and yielding interpretable physical equations.
+\end{itemize}
+The identified non-zero coefficients and their corresponding features formed the discovered governing equations for each target variable.
+
+\subsection{Model validation and evaluation}
+The accuracy, robustness, and generalization capability of the discovered equations were rigorously assessed using both quantitative metrics and qualitative analyses on both the training and unseen test datasets.
+\begin{itemize}
+    \item \textbf{Quantitative metrics}:
+    \begin{itemize}
+        \item \textbf{Mean Squared Error (MSE)}: Calculated between the predicted and actual temporal derivatives for both the training and test sets to quantify prediction accuracy.
+        \item \textbf{R-squared ($R^2$) score}: Quantified the proportion of variance in the actual temporal derivatives that is predictable from the discovered equation, for both the training and test sets.
+    \end{itemize}
+    \item \textbf{Qualitative validation}:
+    \begin{itemize}
+        \item \textbf{Scatter plots}: Generated by plotting actual temporal derivatives against predicted temporal derivatives for all samples in both the training and test sets, providing a global view of model performance.
+        \item \textbf{Residual analysis}: Included scatter plots of residuals (actual - predicted) against predicted values, and histograms of residuals, to identify systematic biases, non-linearities, or heteroscedasticity.
+        \item \textbf{Temporal fit plots}: Visualized the actual and predicted temporal derivatives over time at specific spatial points (e.g., the center of the box) to assess local temporal fidelity.
+        \item \textbf{Spatial fit plots}: Reconstructed and visualized the spatial distribution of actual and predicted temporal derivatives on a 2D plane (e.g., x-y at z=0.5L) at a representative time slice (e.g., t=5) to evaluate spatial accuracy.
+        \item \textbf{Term contribution plots}: Displayed the spatial distribution of individual terms within each discovered equation on a 2D plane, providing insights into the dominant physical mechanisms in different regions of the system.
+    \end{itemize}
+\end{itemize}
+
+\end{document}
+                

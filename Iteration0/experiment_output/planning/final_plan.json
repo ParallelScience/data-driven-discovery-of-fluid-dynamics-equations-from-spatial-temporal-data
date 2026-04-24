@@ -1,0 +1,94 @@
+{
+    "sub_tasks": [
+        {
+            "bullet_points": [
+                "Load the system.npy file from /Users/fvillaescusa/Library/CloudStorage/Dropbox/Denario/Arizona/data/system.npy and verify its shape is (10, 4, 128, 128, 128).",
+                "Assign the variables based on the second index: 0 for velocity_x, 1 for velocity_y, 2 for velocity_z, and 3 for density.",
+                "Create 2D contour plots or heatmaps for density and velocity_x on the x-y plane at z = 64 for time slices t=0 and t=9.",
+                "Calculate the spatial mean and standard deviation across the 128^3 grid for each variable at each of the 10 time slices.",
+                "Plot these spatial means and standard deviations as a function of time.",
+                "Generate histograms for each of the four variables at t=0 and t=9 by flattening the spatial data.",
+                "Save all generated plots (contour plots, time-series, histograms) with detailed axis labels, units (arbitrary units), and high resolution (dpi >= 300) directly in the provided output folder.",
+                "Save the computed statistics (means and standard deviations) to disk for potential future use."
+            ],
+            "sub_task": "Data Loading, Exploration, and Global Statistics",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the original data.",
+                "Define grid spacing dx = dy = dz = 1/128 and time step dt = 1.",
+                "Compute first and second spatial derivatives (with respect to x, y, z) for all variables using efficient, vectorized implementations with periodic boundary conditions (e.g., using numpy.roll).",
+                "Compute the full Laplacian for each variable, the divergence of velocity, and the components of the curl of velocity using the same vectorized approach.",
+                "Compute temporal derivatives for all variables using central differences across time slices (valid for t=1 to t=8).",
+                "Plot the spatial distribution of the first derivative of density with respect to x (d(density)/dx) at t=5 on the x-y plane at z=64. Ensure the plot includes grid lines and a descriptive title.",
+                "Plot the time series of density and its temporal derivative d(density)/dt at the spatial point (64, 64, 64), including grid lines and descriptive titles.",
+                "Save all computed spatial and temporal derivatives to disk."
+            ],
+            "sub_task": "Calculation of Spatial and Temporal Derivatives",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the original data and the computed derivatives.",
+                "Flatten the spatial dimensions and the valid time slices (t=1 to t=8) into a single sample dimension. Validate that the flattened feature matrix correctly corresponds to the original spatial and temporal indices.",
+                "Construct a feature matrix where each column is a candidate feature: original variables, products of variables (e.g., rho^2, v_x*v_y, rho*v_x), first spatial derivatives, full convective terms (e.g., v dot grad rho), Laplacians, density-weighted Laplacians, divergence of velocity, density-weighted divergence, and curl components.",
+                "Standardize all features in the matrix to have zero mean and unit variance.",
+                "Perform sub-sampling (e.g., randomly select ~100,000 to 200,000 samples) to ensure the regression step is not computationally prohibitive, as the full flattened grid is extremely large.",
+                "Split the sub-sampled, scaled feature matrix and the corresponding flattened target temporal derivatives into training (80%) and testing (20%) sets.",
+                "Save the feature matrix, target temporal derivatives, train/test splits, and scaler information to disk."
+            ],
+            "sub_task": "Feature Library Construction and Data Preparation",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the training and testing datasets.",
+                "For each of the four target temporal derivatives, perform sparse regression using k-fold cross-validation (e.g., LassoCV) on the training data to select the optimal regularization parameter (alpha).",
+                "Ensure silent cross-validation by setting verbose=0 in the regression model.",
+                "Clearly define the regularization parameter search space (e.g., alphas=np.logspace(-5, 1, 50)).",
+                "Identify the sparsest set of non-zero coefficients for each target variable to form the candidate governing equations.",
+                "Log and print the selected hyperparameters (alpha) along with the model performance metrics.",
+                "Save the discovered equations (coefficients and corresponding feature names) and the trained models to disk.",
+                "Print the discovered equations clearly to the console."
+            ],
+            "sub_task": "Sparse Regression for Equation Discovery",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the trained models, test/train data, and original data.",
+                "Predict the temporal derivatives for both the training and test sets using the discovered equations.",
+                "Calculate and print the Mean Squared Error (MSE) and R-squared score for both sets.",
+                "Create time series plots of the actual vs. predicted temporal derivatives over time for a few representative spatial points (e.g., center (64,64,64), and a corner (10,10,10)).",
+                "Create combined scatter-residual plots (actual vs. predicted, and residuals vs. predicted) for all samples in both train and test sets.",
+                "Ensure all plots have careful labeling (including units), grid lines, and high resolution (dpi >= 300) to clearly showcase the performance metrics and diagnose model biases.",
+                "Save the evaluation metrics and predictions to disk."
+            ],
+            "sub_task": "Equation Validation and Performance Evaluation",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Load the discovered equations, original data, and spatial derivatives.",
+                "For a chosen time slice (e.g., t=5) and 2D plane (e.g., x-y at z=64), plot the spatial distribution of the actual temporal derivative and the predicted temporal derivative for each variable.",
+                "Ensure that the mapping between spatial indices and physical coordinates (e.g., calculating x = i * dx, y = j * dy) is clearly included in the plot axes and labels.",
+                "For the same time slice and 2D plane, generate separate subplots for each individual term's contribution in the discovered equations (e.g., if an equation has two terms, plot the spatial distribution of each term separately).",
+                "Save all generated plots to disk with high resolution (dpi >= 300)."
+            ],
+            "sub_task": "Visualization of Spatial Fit and Term Contributions",
+            "sub_task_agent": "engineer"
+        },
+        {
+            "bullet_points": [
+                "Write the full Results section of the paper or report based on the findings from the previous steps.",
+                "Include qualitative and quantitative results, interpretations of the exploratory plots, key statistics, and the performance of the sparse regression models.",
+                "Clearly present and interpret the discovered governing equations for the spatial-temporal evolution of the system.",
+                "Discuss the spatial fit and the contributions of individual terms in the equations based on the generated subplots.",
+                "Reference the plots generated in the previous steps to support the analysis."
+            ],
+            "sub_task": "Final Results Report",
+            "sub_task_agent": "researcher"
+        }
+    ]
+}

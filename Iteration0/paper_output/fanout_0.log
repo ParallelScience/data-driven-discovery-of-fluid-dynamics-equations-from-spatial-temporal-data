@@ -1,0 +1,556 @@
+
+###### PROMPT BEGINS ########
+System: You are a scientist
+Human: You are provided with:
+- a report on the results of a project. 
+- a plot from the analysis of the project.
+Your task is to create a caption for the plot that will be placed in the results section of a scientific paper. 
+
+Follow these instructions:
+- Write the caption in LaTeX
+- Describe what the plot is showing and relate it to the context below
+- Use the context below to relate the content of the caption to the results section
+- Do not refer to any section or subsection in the text
+- Try to describe what we learn from the image
+- Write the caption to be as short as possible while keeping its content
+- Do not make up anything. The caption should be a description of the plot based on the context below.
+- The caption must be a single paragraph.
+- When writing the caption, take into account that the underscore symbol needs to be written as \_, otherwise it wont compile in LaTeX.
+- Caption must not include tables.
+- If using percentage symbols, use \% instead of %
+
+Context:
+### 1. Exploratory Data Analysis and Global System Statistics
+
+The initial phase of the investigation focused on characterizing the baseline statistical properties and the spatial-temporal distribution of the physical system. The dataset comprises a three-dimensional periodic domain of size $L=1$ discretized over a $128 \times 128 \times 128$ grid, capturing 10 discrete time slices. The state of the system is described by four macroscopic scalar fields: the three Cartesian components of the velocity vector ($v_x, v_y, v_z$) and the fluid density ($\rho$).
+
+An analysis of the global spatial statistics (<code>step_1_global_stats_2_20260424_060956.png</code>) reveals fundamental characteristics of the fluid's thermodynamic and kinematic state. The spatial mean of the density field remains constant at exactly $1.0$ (in arbitrary units) across all observed time slices. Furthermore, the spatial standard deviation of the density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This indicates that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density.
+
+Conversely, the velocity components exhibit spatial means that are effectively zero (fluctuating on the order of $10^{-5}$), which is consistent with a closed, periodic system possessing no net global momentum. The spatial standard deviations for the velocity fields are substantially larger, remaining highly stable between $0.23$ and $0.25$ throughout the simulation duration. This stability in velocity variance implies that the total kinetic energy of the system is statistically stationary over the observed time window, characteristic of a driven or steadily decaying turbulent flow rather than an explosive instability.
+
+Visual inspection of the spatial fields via two-dimensional heatmaps (<code>step_1_heatmaps_xy_1_20260424_060956.png</code>) at a central cross-section ($z=0.5L$) corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating that the small density fluctuations are dynamically coupled to the velocity field. The histograms of the variables (<code>step_1_histograms_3_20260424_060956.png</code>) further confirm that the velocity components follow approximately Gaussian distributions centered at zero, while the density is tightly clustered around its mean of 1.0, typical of weakly compressible turbulent flows.
+
+### 2. Feature Engineering and Sparse Regression Methodology
+
+To discover the underlying partial differential equations (PDEs) governing the system's evolution, a data-driven sparse identification framework was employed. The objective was to model the local temporal derivative of each state variable as a parsimonious linear combination of candidate spatial operators.
+
+The methodology relied on finite difference approximations to compute the necessary derivatives. Utilizing the periodic boundary conditions, second-order central difference schemes were applied to calculate first-order spatial derivatives, second-order unmixed derivatives (Laplacians), the divergence of the velocity field ($\nabla \cdot \mathbf{v}$), and the components of the vorticity/curl ($\nabla \times \mathbf{v}$). Temporal derivatives ($\partial / \partial t$) were similarly approximated using a central difference scheme across the time dimension, yielding valid temporal targets for the intermediate time slices ($t=1$ through $t=8$). The spatial distribution of these computed derivatives (e.g., <code>step_2_rho_dx_xy_1_20260424_061218.png</code>) confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations.
+
+A comprehensive feature library was subsequently constructed, encompassing 43 candidate terms for each point in space and time. This library included the original state variables, quadratic non-linearities (e.g., $\rho^2, v_x v_y$), first-order spatial gradients, full convective acceleration terms (e.g., $\mathbf{v} \cdot \nabla \rho$, $(\mathbf{v} \cdot \nabla)\mathbf{v}$), Laplacians ($\nabla^2 \rho, \nabla^2 \mathbf{v}$), density-weighted Laplacians, velocity divergence, density-weighted divergence, and curl components.
+
+To manage the computational complexity of the massive flattened dataset (exceeding 16 million valid space-time points), a random subsample of 200,000 points was extracted and partitioned into training (80%) and testing (20%) sets. A critical preprocessing step involved the standardization of all features to zero mean and unit variance. Standardization is imperative for regularized regression; it ensures that the penalization is applied equitably across features with vastly different physical magnitudes and units, allowing the regression coefficients to reflect the true statistical importance of each physical mechanism.
+
+Equation discovery was executed using the Least Absolute Shrinkage and Selection Operator (LASSO) regression. LASSO applies an $L_1$ penalty to the regression coefficients, effectively driving the coefficients of irrelevant or redundant candidate terms to exactly zero, thereby promoting mathematical sparsity. The optimal regularization parameter ($\alpha$) was selected autonomously using 5-fold cross-validation (<code>LassoCV</code>) on the training set, minimizing the Mean Squared Error (MSE) to prevent overfitting and ensure the selection of the most robust physical terms.
+
+### 3. Discovery of the Governing Equations and Physical Interpretation
+
+The sparse regression algorithm yielded distinct, interpretable equations for the temporal evolution of the density and the three velocity components. The discovered equations, when mapped back from the standardized feature space, reveal profound and direct connections to the classical macroscopic conservation laws of fluid dynamics.
+
+#### 3.1. Mass Conservation: The Continuity Equation
+For the temporal evolution of density ($\partial \rho / \partial t$), the cross-validated LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified 5 non-zero terms out of the 43 candidates. The dominant terms, based on their standardized coefficients, are:
+*   <code>div_v</code> ($\nabla \cdot \mathbf{v}$): coefficient $\approx -5.89 \times 10^{-5}$
+*   <code>v_dot_grad_rho</code> ($\mathbf{v} \cdot \nabla \rho$): coefficient $\approx -4.83 \times 10^{-5}$
+
+The remaining three terms (<code>vz</code>, <code>dvz_dx</code>, <code>vx*vz</code>) possess coefficients that are an order of magnitude smaller and can be confidently classified as numerical artifacts arising from finite-difference truncation errors.
+
+Physically, the fundamental law of mass conservation (the continuity equation) is expressed as:
+$$ \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 $$
+Expanding the divergence term yields:
+$$ \frac{\partial \rho}{\partial t} = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given the earlier statistical observation that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully and exclusively identified exactly these two theoretical terms with the correct negative signs.
+
+It is notable that the $R^2$ score for the density equation is relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). This is not indicative of a failure in the physical model, but rather a consequence of the system's near-incompressibility. Because the density variance is extremely small ($\sim 0.002$), the temporal derivative $\partial \rho / \partial t$ is dominated by numerical differentiation noise. The signal-to-noise ratio is inherently low. Despite this noise, the $L_1$ regularization was sufficiently robust to extract the exact theoretical structure of the continuity equation.
+
+#### 3.2. Momentum Conservation: The Navier-Stokes Equations
+The models governing the velocity components demonstrated substantially stronger predictive performance, yielding $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively. While the models selected roughly 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolates three dominant physical processes that dwarf the spurious terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms are:
+*   <code>(v_dot_grad)_vx</code> ($(\mathbf{v} \cdot \nabla)v_x$): coefficient $\approx -0.0105$
+*   <code>drho_dx</code> ($\frac{\partial \rho}{\partial x}$): coefficient $\approx -0.0069$
+*   <code>lap_vx</code> ($\nabla^2 v_x$): coefficient $\approx +0.0016$
+
+This exact structural motif is perfectly replicated across the other spatial dimensions. For $v_y$, the dominant terms are $(\mathbf{v} \cdot \nabla)v_y$ ($-0.0117$), $\frac{\partial \rho}{\partial y}$ ($-0.0077$), and $\nabla^2 v_y$ ($+0.0023$). For $v_z$, they are $(\mathbf{v} \cdot \nabla)v_z$ ($-0.0111$), $\frac{\partial \rho}{\partial z}$ ($-0.0071$), and $\nabla^2 v_z$ ($+0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+1.  **Convective Acceleration:** The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+2.  **Pressure Gradient:** The classical Navier-Stokes equation features a pressure gradient term $-\frac{1}{\rho} \nabla P$. In our discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This substitution implies that the fluid obeys a barotropic or isothermal equation of state, where pressure is directly proportional to density ($P = c_s^2 \rho$, where $c_s$ is the speed of sound). Because $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$. The model correctly assigned a negative coefficient ($\approx -0.007$) to this term, indicating that fluid elements are accelerated from regions of high density (high pressure) to low density (low pressure).
+3.  **Viscous Diffusion:** The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to the fluid's kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients and dissipate kinetic energy.
+
+The presence of smaller, secondary terms (e.g., $v_x v_y$, $v_z^2$) in the final models is a known artifact of applying sparse regression to turbulent, finite-difference data. The algorithm utilizes these minor terms to fit sub-grid scale truncation errors or numerical dissipation inherent in the discrete grid, but their physical insignificance is evidenced by their highly suppressed coefficients.
+
+### 4. Model Validation and Predictive Performance
+
+The robustness and generalization capability of the discovered equations were rigorously evaluated by comparing predictions against the unseen testing dataset. The quantitative metrics demonstrate excellent stability; the Mean Squared Error (MSE) and $R^2$ scores are virtually identical between the training and testing sets for all four variables. For instance, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization successfully prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives (<code>step_5_scatter_residuals_dvx_dt_2_20260424_062131.png</code>, <code>step_5_scatter_residuals_dvy_dt_3_20260424_062131.png</code>) provide visual confirmation of the models' accuracy. For the velocity components, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity. The absence of distinct non-linear patterns in the residuals indicates that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics. As expected, the scatter plot for the density derivative (<code>step_5_scatter_residuals_drho_dt_1_20260424_062131.png</code>) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal discussed previously.
+
+Time series analysis at specific, localized spatial coordinates (e.g., the center of the domain, <code>step_5_timeseries_dvx_dt_6_20260424_062131.png</code>) further validates the temporal fidelity of the discovered equations. The predicted temporal derivatives closely track the actual finite-difference trajectories over the duration of the simulation, accurately capturing both the phase shifts and the amplitude modulations of the local temporal oscillations.
+
+### 5. Spatial Fit and Physical Term Contributions
+
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots (e.g., <code>step_6_spatial_fit_dvx_dt_2_20260424_062521.png</code>) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives. The models accurately capture the locations and magnitudes of large-scale gradient structures as well as the finer, localized turbulent eddies, proving that the discovered PDEs are valid across the entire spatial domain.
+
+Furthermore, the term contribution plots (<code>step_6_term_contrib_dvx_dt_6_20260424_062521.png</code>) offer profound insights into the spatial balance of physical forces. By isolating and plotting the spatial distribution of each individual term in the discovered Navier-Stokes equation, the dominant physical mechanisms become visually apparent. The visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the pressure gradient term ($\nabla \rho$) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases. This indicates a dynamic, localized balance between fluid inertia and pressure forces, which is a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+### 6. Conclusion
+
+In conclusion, the application of data-driven sparse regression to the provided spatial-temporal dataset successfully and autonomously uncovered the fundamental physical laws governing the system. Despite the inherent challenges of numerical noise and truncation errors associated with finite-difference approximations on discrete grids, the methodology robustly identified the theoretical structures of both the continuity equation for mass conservation and the Navier-Stokes equations for momentum conservation.
+
+The analysis revealed that the physical system behaves as a viscous, nearly incompressible fluid governed by a barotropic equation of state, where density gradients act as the primary surrogate for pressure forces. The consistency of the discovered coefficients across all three spatial dimensions, combined with rigorous cross-validation, stable residual distributions, and highly accurate spatial reconstructions, provides high confidence in the physical validity of the extracted equations. This study demonstrates the power of sparse identification techniques in bridging the gap between raw observational data and interpretable, classical physical theory.
+            
+**Respond in exactly this format**
+
+\\begin{Caption}
+<Caption>
+\\end{Caption}
+
+In <Caption> place the figure caption.
+
+###### PROMPT ENDS ########
+
+content="\\begin{Caption}\nTwo-dimensional heatmaps of the fluid density ($\\rho$) and the $x$-component of velocity ($v\\_x$) at a central cross-section ($z=0.5L$) at the initial ($t=0$) and final ($t=9$) time slices. These visualizations reveal complex, multi-scale spatial structures characteristic of fluid turbulence. The density field exhibits minimal variations around its mean of $1.0$, confirming the system's nearly incompressible nature, yet distinct coherent structures are visible. The velocity field, conversely, shows substantial spatial variations, consistent with a turbulent flow, and its structures are dynamically coupled to the small density fluctuations.\n\\end{Caption}" additional_kwargs={} response_metadata={'finish_reason': 'STOP', 'model_name': 'gemini-2.5-flash', 'safety_ratings': [], 'model_provider': 'google_genai'} id='lc_run--019dbfad-eddc-7530-a62a-c7f113c07abb-0' tool_calls=[] invalid_tool_calls=[] usage_metadata={'input_tokens': 4122, 'output_tokens': 1464, 'total_tokens': 5586, 'input_token_details': {'cache_read': 0}, 'output_token_details': {'reasoning': 1320}}
+###### PROMPT BEGINS ########
+System: You are a scientist
+Human: You are provided with:
+- a report on the results of a project. 
+- a plot from the analysis of the project.
+Your task is to create a caption for the plot that will be placed in the results section of a scientific paper. 
+
+Follow these instructions:
+- Write the caption in LaTeX
+- Describe what the plot is showing and relate it to the context below
+- Use the context below to relate the content of the caption to the results section
+- Do not refer to any section or subsection in the text
+- Try to describe what we learn from the image
+- Write the caption to be as short as possible while keeping its content
+- Do not make up anything. The caption should be a description of the plot based on the context below.
+- The caption must be a single paragraph.
+- When writing the caption, take into account that the underscore symbol needs to be written as \_, otherwise it wont compile in LaTeX.
+- Caption must not include tables.
+- If using percentage symbols, use \% instead of %
+
+Context:
+### 1. Exploratory Data Analysis and Global System Statistics
+
+The initial phase of the investigation focused on characterizing the baseline statistical properties and the spatial-temporal distribution of the physical system. The dataset comprises a three-dimensional periodic domain of size $L=1$ discretized over a $128 \times 128 \times 128$ grid, capturing 10 discrete time slices. The state of the system is described by four macroscopic scalar fields: the three Cartesian components of the velocity vector ($v_x, v_y, v_z$) and the fluid density ($\rho$).
+
+An analysis of the global spatial statistics (<code>step_1_global_stats_2_20260424_060956.png</code>) reveals fundamental characteristics of the fluid's thermodynamic and kinematic state. The spatial mean of the density field remains constant at exactly $1.0$ (in arbitrary units) across all observed time slices. Furthermore, the spatial standard deviation of the density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This indicates that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density.
+
+Conversely, the velocity components exhibit spatial means that are effectively zero (fluctuating on the order of $10^{-5}$), which is consistent with a closed, periodic system possessing no net global momentum. The spatial standard deviations for the velocity fields are substantially larger, remaining highly stable between $0.23$ and $0.25$ throughout the simulation duration. This stability in velocity variance implies that the total kinetic energy of the system is statistically stationary over the observed time window, characteristic of a driven or steadily decaying turbulent flow rather than an explosive instability.
+
+Visual inspection of the spatial fields via two-dimensional heatmaps (<code>step_1_heatmaps_xy_1_20260424_060956.png</code>) at a central cross-section ($z=0.5L$) corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating that the small density fluctuations are dynamically coupled to the velocity field. The histograms of the variables (<code>step_1_histograms_3_20260424_060956.png</code>) further confirm that the velocity components follow approximately Gaussian distributions centered at zero, while the density is tightly clustered around its mean of 1.0, typical of weakly compressible turbulent flows.
+
+### 2. Feature Engineering and Sparse Regression Methodology
+
+To discover the underlying partial differential equations (PDEs) governing the system's evolution, a data-driven sparse identification framework was employed. The objective was to model the local temporal derivative of each state variable as a parsimonious linear combination of candidate spatial operators.
+
+The methodology relied on finite difference approximations to compute the necessary derivatives. Utilizing the periodic boundary conditions, second-order central difference schemes were applied to calculate first-order spatial derivatives, second-order unmixed derivatives (Laplacians), the divergence of the velocity field ($\nabla \cdot \mathbf{v}$), and the components of the vorticity/curl ($\nabla \times \mathbf{v}$). Temporal derivatives ($\partial / \partial t$) were similarly approximated using a central difference scheme across the time dimension, yielding valid temporal targets for the intermediate time slices ($t=1$ through $t=8$). The spatial distribution of these computed derivatives (e.g., <code>step_2_rho_dx_xy_1_20260424_061218.png</code>) confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations.
+
+A comprehensive feature library was subsequently constructed, encompassing 43 candidate terms for each point in space and time. This library included the original state variables, quadratic non-linearities (e.g., $\rho^2, v_x v_y$), first-order spatial gradients, full convective acceleration terms (e.g., $\mathbf{v} \cdot \nabla \rho$, $(\mathbf{v} \cdot \nabla)\mathbf{v}$), Laplacians ($\nabla^2 \rho, \nabla^2 \mathbf{v}$), density-weighted Laplacians, velocity divergence, density-weighted divergence, and curl components.
+
+To manage the computational complexity of the massive flattened dataset (exceeding 16 million valid space-time points), a random subsample of 200,000 points was extracted and partitioned into training (80%) and testing (20%) sets. A critical preprocessing step involved the standardization of all features to zero mean and unit variance. Standardization is imperative for regularized regression; it ensures that the penalization is applied equitably across features with vastly different physical magnitudes and units, allowing the regression coefficients to reflect the true statistical importance of each physical mechanism.
+
+Equation discovery was executed using the Least Absolute Shrinkage and Selection Operator (LASSO) regression. LASSO applies an $L_1$ penalty to the regression coefficients, effectively driving the coefficients of irrelevant or redundant candidate terms to exactly zero, thereby promoting mathematical sparsity. The optimal regularization parameter ($\alpha$) was selected autonomously using 5-fold cross-validation (<code>LassoCV</code>) on the training set, minimizing the Mean Squared Error (MSE) to prevent overfitting and ensure the selection of the most robust physical terms.
+
+### 3. Discovery of the Governing Equations and Physical Interpretation
+
+The sparse regression algorithm yielded distinct, interpretable equations for the temporal evolution of the density and the three velocity components. The discovered equations, when mapped back from the standardized feature space, reveal profound and direct connections to the classical macroscopic conservation laws of fluid dynamics.
+
+#### 3.1. Mass Conservation: The Continuity Equation
+For the temporal evolution of density ($\partial \rho / \partial t$), the cross-validated LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified 5 non-zero terms out of the 43 candidates. The dominant terms, based on their standardized coefficients, are:
+*   <code>div_v</code> ($\nabla \cdot \mathbf{v}$): coefficient $\approx -5.89 \times 10^{-5}$
+*   <code>v_dot_grad_rho</code> ($\mathbf{v} \cdot \nabla \rho$): coefficient $\approx -4.83 \times 10^{-5}$
+
+The remaining three terms (<code>vz</code>, <code>dvz_dx</code>, <code>vx*vz</code>) possess coefficients that are an order of magnitude smaller and can be confidently classified as numerical artifacts arising from finite-difference truncation errors.
+
+Physically, the fundamental law of mass conservation (the continuity equation) is expressed as:
+$$ \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 $$
+Expanding the divergence term yields:
+$$ \frac{\partial \rho}{\partial t} = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given the earlier statistical observation that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully and exclusively identified exactly these two theoretical terms with the correct negative signs.
+
+It is notable that the $R^2$ score for the density equation is relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). This is not indicative of a failure in the physical model, but rather a consequence of the system's near-incompressibility. Because the density variance is extremely small ($\sim 0.002$), the temporal derivative $\partial \rho / \partial t$ is dominated by numerical differentiation noise. The signal-to-noise ratio is inherently low. Despite this noise, the $L_1$ regularization was sufficiently robust to extract the exact theoretical structure of the continuity equation.
+
+#### 3.2. Momentum Conservation: The Navier-Stokes Equations
+The models governing the velocity components demonstrated substantially stronger predictive performance, yielding $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively. While the models selected roughly 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolates three dominant physical processes that dwarf the spurious terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms are:
+*   <code>(v_dot_grad)_vx</code> ($(\mathbf{v} \cdot \nabla)v_x$): coefficient $\approx -0.0105$
+*   <code>drho_dx</code> ($\frac{\partial \rho}{\partial x}$): coefficient $\approx -0.0069$
+*   <code>lap_vx</code> ($\nabla^2 v_x$): coefficient $\approx +0.0016$
+
+This exact structural motif is perfectly replicated across the other spatial dimensions. For $v_y$, the dominant terms are $(\mathbf{v} \cdot \nabla)v_y$ ($-0.0117$), $\frac{\partial \rho}{\partial y}$ ($-0.0077$), and $\nabla^2 v_y$ ($+0.0023$). For $v_z$, they are $(\mathbf{v} \cdot \nabla)v_z$ ($-0.0111$), $\frac{\partial \rho}{\partial z}$ ($-0.0071$), and $\nabla^2 v_z$ ($+0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+1.  **Convective Acceleration:** The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+2.  **Pressure Gradient:** The classical Navier-Stokes equation features a pressure gradient term $-\frac{1}{\rho} \nabla P$. In our discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This substitution implies that the fluid obeys a barotropic or isothermal equation of state, where pressure is directly proportional to density ($P = c_s^2 \rho$, where $c_s$ is the speed of sound). Because $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$. The model correctly assigned a negative coefficient ($\approx -0.007$) to this term, indicating that fluid elements are accelerated from regions of high density (high pressure) to low density (low pressure).
+3.  **Viscous Diffusion:** The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to the fluid's kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients and dissipate kinetic energy.
+
+The presence of smaller, secondary terms (e.g., $v_x v_y$, $v_z^2$) in the final models is a known artifact of applying sparse regression to turbulent, finite-difference data. The algorithm utilizes these minor terms to fit sub-grid scale truncation errors or numerical dissipation inherent in the discrete grid, but their physical insignificance is evidenced by their highly suppressed coefficients.
+
+### 4. Model Validation and Predictive Performance
+
+The robustness and generalization capability of the discovered equations were rigorously evaluated by comparing predictions against the unseen testing dataset. The quantitative metrics demonstrate excellent stability; the Mean Squared Error (MSE) and $R^2$ scores are virtually identical between the training and testing sets for all four variables. For instance, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization successfully prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives (<code>step_5_scatter_residuals_dvx_dt_2_20260424_062131.png</code>, <code>step_5_scatter_residuals_dvy_dt_3_20260424_062131.png</code>) provide visual confirmation of the models' accuracy. For the velocity components, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity. The absence of distinct non-linear patterns in the residuals indicates that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics. As expected, the scatter plot for the density derivative (<code>step_5_scatter_residuals_drho_dt_1_20260424_062131.png</code>) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal discussed previously.
+
+Time series analysis at specific, localized spatial coordinates (e.g., the center of the domain, <code>step_5_timeseries_dvx_dt_6_20260424_062131.png</code>) further validates the temporal fidelity of the discovered equations. The predicted temporal derivatives closely track the actual finite-difference trajectories over the duration of the simulation, accurately capturing both the phase shifts and the amplitude modulations of the local temporal oscillations.
+
+### 5. Spatial Fit and Physical Term Contributions
+
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots (e.g., <code>step_6_spatial_fit_dvx_dt_2_20260424_062521.png</code>) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives. The models accurately capture the locations and magnitudes of large-scale gradient structures as well as the finer, localized turbulent eddies, proving that the discovered PDEs are valid across the entire spatial domain.
+
+Furthermore, the term contribution plots (<code>step_6_term_contrib_dvx_dt_6_20260424_062521.png</code>) offer profound insights into the spatial balance of physical forces. By isolating and plotting the spatial distribution of each individual term in the discovered Navier-Stokes equation, the dominant physical mechanisms become visually apparent. The visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the pressure gradient term ($\nabla \rho$) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases. This indicates a dynamic, localized balance between fluid inertia and pressure forces, which is a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+### 6. Conclusion
+
+In conclusion, the application of data-driven sparse regression to the provided spatial-temporal dataset successfully and autonomously uncovered the fundamental physical laws governing the system. Despite the inherent challenges of numerical noise and truncation errors associated with finite-difference approximations on discrete grids, the methodology robustly identified the theoretical structures of both the continuity equation for mass conservation and the Navier-Stokes equations for momentum conservation.
+
+The analysis revealed that the physical system behaves as a viscous, nearly incompressible fluid governed by a barotropic equation of state, where density gradients act as the primary surrogate for pressure forces. The consistency of the discovered coefficients across all three spatial dimensions, combined with rigorous cross-validation, stable residual distributions, and highly accurate spatial reconstructions, provides high confidence in the physical validity of the extracted equations. This study demonstrates the power of sparse identification techniques in bridging the gap between raw observational data and interpretable, classical physical theory.
+            
+**Respond in exactly this format**
+
+\\begin{Caption}
+<Caption>
+\\end{Caption}
+
+In <Caption> place the figure caption.
+
+###### PROMPT ENDS ########
+
+content="\\begin{Caption}\nThe figure presents scatter plots of the actual versus predicted temporal derivatives of density ($\\partial \\rho / \\partial t$) and their corresponding residuals, for both training and testing datasets. The diffuse spread of data points across all panels visually corroborates the low signal-to-noise ratio of the $\\partial \\rho / \\partial t$ signal, which arises from the system's near-incompressibility and minimal density variations. This characteristic explains the low $R^2$ score for the density equation, yet the consistent distribution between training and testing sets demonstrates the model's robust generalization despite the noise-dominated target.\n\\end{Caption}" additional_kwargs={} response_metadata={'finish_reason': 'STOP', 'model_name': 'gemini-2.5-flash', 'safety_ratings': [], 'model_provider': 'google_genai'} id='lc_run--019dbfae-197a-72d1-8230-2e1347b206f2-0' tool_calls=[] invalid_tool_calls=[] usage_metadata={'input_tokens': 4122, 'output_tokens': 1608, 'total_tokens': 5730, 'input_token_details': {'cache_read': 1740}, 'output_token_details': {'reasoning': 1472}}
+###### PROMPT BEGINS ########
+System: You are a scientist
+Human: You are provided with:
+- a report on the results of a project. 
+- a plot from the analysis of the project.
+Your task is to create a caption for the plot that will be placed in the results section of a scientific paper. 
+
+Follow these instructions:
+- Write the caption in LaTeX
+- Describe what the plot is showing and relate it to the context below
+- Use the context below to relate the content of the caption to the results section
+- Do not refer to any section or subsection in the text
+- Try to describe what we learn from the image
+- Write the caption to be as short as possible while keeping its content
+- Do not make up anything. The caption should be a description of the plot based on the context below.
+- The caption must be a single paragraph.
+- When writing the caption, take into account that the underscore symbol needs to be written as \_, otherwise it wont compile in LaTeX.
+- Caption must not include tables.
+- If using percentage symbols, use \% instead of %
+
+Context:
+### 1. Exploratory Data Analysis and Global System Statistics
+
+The initial phase of the investigation focused on characterizing the baseline statistical properties and the spatial-temporal distribution of the physical system. The dataset comprises a three-dimensional periodic domain of size $L=1$ discretized over a $128 \times 128 \times 128$ grid, capturing 10 discrete time slices. The state of the system is described by four macroscopic scalar fields: the three Cartesian components of the velocity vector ($v_x, v_y, v_z$) and the fluid density ($\rho$).
+
+An analysis of the global spatial statistics (<code>step_1_global_stats_2_20260424_060956.png</code>) reveals fundamental characteristics of the fluid's thermodynamic and kinematic state. The spatial mean of the density field remains constant at exactly $1.0$ (in arbitrary units) across all observed time slices. Furthermore, the spatial standard deviation of the density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This indicates that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density.
+
+Conversely, the velocity components exhibit spatial means that are effectively zero (fluctuating on the order of $10^{-5}$), which is consistent with a closed, periodic system possessing no net global momentum. The spatial standard deviations for the velocity fields are substantially larger, remaining highly stable between $0.23$ and $0.25$ throughout the simulation duration. This stability in velocity variance implies that the total kinetic energy of the system is statistically stationary over the observed time window, characteristic of a driven or steadily decaying turbulent flow rather than an explosive instability.
+
+Visual inspection of the spatial fields via two-dimensional heatmaps (<code>step_1_heatmaps_xy_1_20260424_060956.png</code>) at a central cross-section ($z=0.5L$) corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating that the small density fluctuations are dynamically coupled to the velocity field. The histograms of the variables (<code>step_1_histograms_3_20260424_060956.png</code>) further confirm that the velocity components follow approximately Gaussian distributions centered at zero, while the density is tightly clustered around its mean of 1.0, typical of weakly compressible turbulent flows.
+
+### 2. Feature Engineering and Sparse Regression Methodology
+
+To discover the underlying partial differential equations (PDEs) governing the system's evolution, a data-driven sparse identification framework was employed. The objective was to model the local temporal derivative of each state variable as a parsimonious linear combination of candidate spatial operators.
+
+The methodology relied on finite difference approximations to compute the necessary derivatives. Utilizing the periodic boundary conditions, second-order central difference schemes were applied to calculate first-order spatial derivatives, second-order unmixed derivatives (Laplacians), the divergence of the velocity field ($\nabla \cdot \mathbf{v}$), and the components of the vorticity/curl ($\nabla \times \mathbf{v}$). Temporal derivatives ($\partial / \partial t$) were similarly approximated using a central difference scheme across the time dimension, yielding valid temporal targets for the intermediate time slices ($t=1$ through $t=8$). The spatial distribution of these computed derivatives (e.g., <code>step_2_rho_dx_xy_1_20260424_061218.png</code>) confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations.
+
+A comprehensive feature library was subsequently constructed, encompassing 43 candidate terms for each point in space and time. This library included the original state variables, quadratic non-linearities (e.g., $\rho^2, v_x v_y$), first-order spatial gradients, full convective acceleration terms (e.g., $\mathbf{v} \cdot \nabla \rho$, $(\mathbf{v} \cdot \nabla)\mathbf{v}$), Laplacians ($\nabla^2 \rho, \nabla^2 \mathbf{v}$), density-weighted Laplacians, velocity divergence, density-weighted divergence, and curl components.
+
+To manage the computational complexity of the massive flattened dataset (exceeding 16 million valid space-time points), a random subsample of 200,000 points was extracted and partitioned into training (80%) and testing (20%) sets. A critical preprocessing step involved the standardization of all features to zero mean and unit variance. Standardization is imperative for regularized regression; it ensures that the penalization is applied equitably across features with vastly different physical magnitudes and units, allowing the regression coefficients to reflect the true statistical importance of each physical mechanism.
+
+Equation discovery was executed using the Least Absolute Shrinkage and Selection Operator (LASSO) regression. LASSO applies an $L_1$ penalty to the regression coefficients, effectively driving the coefficients of irrelevant or redundant candidate terms to exactly zero, thereby promoting mathematical sparsity. The optimal regularization parameter ($\alpha$) was selected autonomously using 5-fold cross-validation (<code>LassoCV</code>) on the training set, minimizing the Mean Squared Error (MSE) to prevent overfitting and ensure the selection of the most robust physical terms.
+
+### 3. Discovery of the Governing Equations and Physical Interpretation
+
+The sparse regression algorithm yielded distinct, interpretable equations for the temporal evolution of the density and the three velocity components. The discovered equations, when mapped back from the standardized feature space, reveal profound and direct connections to the classical macroscopic conservation laws of fluid dynamics.
+
+#### 3.1. Mass Conservation: The Continuity Equation
+For the temporal evolution of density ($\partial \rho / \partial t$), the cross-validated LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified 5 non-zero terms out of the 43 candidates. The dominant terms, based on their standardized coefficients, are:
+*   <code>div_v</code> ($\nabla \cdot \mathbf{v}$): coefficient $\approx -5.89 \times 10^{-5}$
+*   <code>v_dot_grad_rho</code> ($\mathbf{v} \cdot \nabla \rho$): coefficient $\approx -4.83 \times 10^{-5}$
+
+The remaining three terms (<code>vz</code>, <code>dvz_dx</code>, <code>vx*vz</code>) possess coefficients that are an order of magnitude smaller and can be confidently classified as numerical artifacts arising from finite-difference truncation errors.
+
+Physically, the fundamental law of mass conservation (the continuity equation) is expressed as:
+$$ \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 $$
+Expanding the divergence term yields:
+$$ \frac{\partial \rho}{\partial t} = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given the earlier statistical observation that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully and exclusively identified exactly these two theoretical terms with the correct negative signs.
+
+It is notable that the $R^2$ score for the density equation is relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). This is not indicative of a failure in the physical model, but rather a consequence of the system's near-incompressibility. Because the density variance is extremely small ($\sim 0.002$), the temporal derivative $\partial \rho / \partial t$ is dominated by numerical differentiation noise. The signal-to-noise ratio is inherently low. Despite this noise, the $L_1$ regularization was sufficiently robust to extract the exact theoretical structure of the continuity equation.
+
+#### 3.2. Momentum Conservation: The Navier-Stokes Equations
+The models governing the velocity components demonstrated substantially stronger predictive performance, yielding $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively. While the models selected roughly 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolates three dominant physical processes that dwarf the spurious terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms are:
+*   <code>(v_dot_grad)_vx</code> ($(\mathbf{v} \cdot \nabla)v_x$): coefficient $\approx -0.0105$
+*   <code>drho_dx</code> ($\frac{\partial \rho}{\partial x}$): coefficient $\approx -0.0069$
+*   <code>lap_vx</code> ($\nabla^2 v_x$): coefficient $\approx +0.0016$
+
+This exact structural motif is perfectly replicated across the other spatial dimensions. For $v_y$, the dominant terms are $(\mathbf{v} \cdot \nabla)v_y$ ($-0.0117$), $\frac{\partial \rho}{\partial y}$ ($-0.0077$), and $\nabla^2 v_y$ ($+0.0023$). For $v_z$, they are $(\mathbf{v} \cdot \nabla)v_z$ ($-0.0111$), $\frac{\partial \rho}{\partial z}$ ($-0.0071$), and $\nabla^2 v_z$ ($+0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+1.  **Convective Acceleration:** The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+2.  **Pressure Gradient:** The classical Navier-Stokes equation features a pressure gradient term $-\frac{1}{\rho} \nabla P$. In our discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This substitution implies that the fluid obeys a barotropic or isothermal equation of state, where pressure is directly proportional to density ($P = c_s^2 \rho$, where $c_s$ is the speed of sound). Because $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$. The model correctly assigned a negative coefficient ($\approx -0.007$) to this term, indicating that fluid elements are accelerated from regions of high density (high pressure) to low density (low pressure).
+3.  **Viscous Diffusion:** The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to the fluid's kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients and dissipate kinetic energy.
+
+The presence of smaller, secondary terms (e.g., $v_x v_y$, $v_z^2$) in the final models is a known artifact of applying sparse regression to turbulent, finite-difference data. The algorithm utilizes these minor terms to fit sub-grid scale truncation errors or numerical dissipation inherent in the discrete grid, but their physical insignificance is evidenced by their highly suppressed coefficients.
+
+### 4. Model Validation and Predictive Performance
+
+The robustness and generalization capability of the discovered equations were rigorously evaluated by comparing predictions against the unseen testing dataset. The quantitative metrics demonstrate excellent stability; the Mean Squared Error (MSE) and $R^2$ scores are virtually identical between the training and testing sets for all four variables. For instance, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization successfully prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives (<code>step_5_scatter_residuals_dvx_dt_2_20260424_062131.png</code>, <code>step_5_scatter_residuals_dvy_dt_3_20260424_062131.png</code>) provide visual confirmation of the models' accuracy. For the velocity components, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity. The absence of distinct non-linear patterns in the residuals indicates that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics. As expected, the scatter plot for the density derivative (<code>step_5_scatter_residuals_drho_dt_1_20260424_062131.png</code>) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal discussed previously.
+
+Time series analysis at specific, localized spatial coordinates (e.g., the center of the domain, <code>step_5_timeseries_dvx_dt_6_20260424_062131.png</code>) further validates the temporal fidelity of the discovered equations. The predicted temporal derivatives closely track the actual finite-difference trajectories over the duration of the simulation, accurately capturing both the phase shifts and the amplitude modulations of the local temporal oscillations.
+
+### 5. Spatial Fit and Physical Term Contributions
+
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots (e.g., <code>step_6_spatial_fit_dvx_dt_2_20260424_062521.png</code>) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives. The models accurately capture the locations and magnitudes of large-scale gradient structures as well as the finer, localized turbulent eddies, proving that the discovered PDEs are valid across the entire spatial domain.
+
+Furthermore, the term contribution plots (<code>step_6_term_contrib_dvx_dt_6_20260424_062521.png</code>) offer profound insights into the spatial balance of physical forces. By isolating and plotting the spatial distribution of each individual term in the discovered Navier-Stokes equation, the dominant physical mechanisms become visually apparent. The visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the pressure gradient term ($\nabla \rho$) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases. This indicates a dynamic, localized balance between fluid inertia and pressure forces, which is a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+### 6. Conclusion
+
+In conclusion, the application of data-driven sparse regression to the provided spatial-temporal dataset successfully and autonomously uncovered the fundamental physical laws governing the system. Despite the inherent challenges of numerical noise and truncation errors associated with finite-difference approximations on discrete grids, the methodology robustly identified the theoretical structures of both the continuity equation for mass conservation and the Navier-Stokes equations for momentum conservation.
+
+The analysis revealed that the physical system behaves as a viscous, nearly incompressible fluid governed by a barotropic equation of state, where density gradients act as the primary surrogate for pressure forces. The consistency of the discovered coefficients across all three spatial dimensions, combined with rigorous cross-validation, stable residual distributions, and highly accurate spatial reconstructions, provides high confidence in the physical validity of the extracted equations. This study demonstrates the power of sparse identification techniques in bridging the gap between raw observational data and interpretable, classical physical theory.
+            
+**Respond in exactly this format**
+
+\\begin{Caption}
+<Caption>
+\\end{Caption}
+
+In <Caption> place the figure caption.
+
+###### PROMPT ENDS ########
+
+content='\\begin{Caption}\nThis figure displays time series of the actual (finite-difference) and model-predicted temporal derivative of the x-component of velocity ($\\partial v\\_x / \\partial t$) at two distinct spatial locations: (64, 64, 64) and (10, 10, 10). This time series analysis validates the temporal fidelity of the discovered equations, as the predicted temporal derivatives closely track the actual finite-difference trajectories over the simulation duration, capturing local temporal oscillations.\n\\end{Caption}' additional_kwargs={} response_metadata={'finish_reason': 'STOP', 'model_name': 'gemini-2.5-flash', 'safety_ratings': [], 'model_provider': 'google_genai'} id='lc_run--019dbfae-494c-7ed0-8e43-d05b76a73ddf-0' tool_calls=[] invalid_tool_calls=[] usage_metadata={'input_tokens': 4122, 'output_tokens': 2286, 'total_tokens': 6408, 'input_token_details': {'cache_read': 1740}, 'output_token_details': {'reasoning': 2171}}
+###### PROMPT BEGINS ########
+System: You are a scientist
+Human: You are provided with:
+- a report on the results of a project. 
+- a plot from the analysis of the project.
+Your task is to create a caption for the plot that will be placed in the results section of a scientific paper. 
+
+Follow these instructions:
+- Write the caption in LaTeX
+- Describe what the plot is showing and relate it to the context below
+- Use the context below to relate the content of the caption to the results section
+- Do not refer to any section or subsection in the text
+- Try to describe what we learn from the image
+- Write the caption to be as short as possible while keeping its content
+- Do not make up anything. The caption should be a description of the plot based on the context below.
+- The caption must be a single paragraph.
+- When writing the caption, take into account that the underscore symbol needs to be written as \_, otherwise it wont compile in LaTeX.
+- Caption must not include tables.
+- If using percentage symbols, use \% instead of %
+
+Context:
+### 1. Exploratory Data Analysis and Global System Statistics
+
+The initial phase of the investigation focused on characterizing the baseline statistical properties and the spatial-temporal distribution of the physical system. The dataset comprises a three-dimensional periodic domain of size $L=1$ discretized over a $128 \times 128 \times 128$ grid, capturing 10 discrete time slices. The state of the system is described by four macroscopic scalar fields: the three Cartesian components of the velocity vector ($v_x, v_y, v_z$) and the fluid density ($\rho$).
+
+An analysis of the global spatial statistics (<code>step_1_global_stats_2_20260424_060956.png</code>) reveals fundamental characteristics of the fluid's thermodynamic and kinematic state. The spatial mean of the density field remains constant at exactly $1.0$ (in arbitrary units) across all observed time slices. Furthermore, the spatial standard deviation of the density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This indicates that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density.
+
+Conversely, the velocity components exhibit spatial means that are effectively zero (fluctuating on the order of $10^{-5}$), which is consistent with a closed, periodic system possessing no net global momentum. The spatial standard deviations for the velocity fields are substantially larger, remaining highly stable between $0.23$ and $0.25$ throughout the simulation duration. This stability in velocity variance implies that the total kinetic energy of the system is statistically stationary over the observed time window, characteristic of a driven or steadily decaying turbulent flow rather than an explosive instability.
+
+Visual inspection of the spatial fields via two-dimensional heatmaps (<code>step_1_heatmaps_xy_1_20260424_060956.png</code>) at a central cross-section ($z=0.5L$) corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating that the small density fluctuations are dynamically coupled to the velocity field. The histograms of the variables (<code>step_1_histograms_3_20260424_060956.png</code>) further confirm that the velocity components follow approximately Gaussian distributions centered at zero, while the density is tightly clustered around its mean of 1.0, typical of weakly compressible turbulent flows.
+
+### 2. Feature Engineering and Sparse Regression Methodology
+
+To discover the underlying partial differential equations (PDEs) governing the system's evolution, a data-driven sparse identification framework was employed. The objective was to model the local temporal derivative of each state variable as a parsimonious linear combination of candidate spatial operators.
+
+The methodology relied on finite difference approximations to compute the necessary derivatives. Utilizing the periodic boundary conditions, second-order central difference schemes were applied to calculate first-order spatial derivatives, second-order unmixed derivatives (Laplacians), the divergence of the velocity field ($\nabla \cdot \mathbf{v}$), and the components of the vorticity/curl ($\nabla \times \mathbf{v}$). Temporal derivatives ($\partial / \partial t$) were similarly approximated using a central difference scheme across the time dimension, yielding valid temporal targets for the intermediate time slices ($t=1$ through $t=8$). The spatial distribution of these computed derivatives (e.g., <code>step_2_rho_dx_xy_1_20260424_061218.png</code>) confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations.
+
+A comprehensive feature library was subsequently constructed, encompassing 43 candidate terms for each point in space and time. This library included the original state variables, quadratic non-linearities (e.g., $\rho^2, v_x v_y$), first-order spatial gradients, full convective acceleration terms (e.g., $\mathbf{v} \cdot \nabla \rho$, $(\mathbf{v} \cdot \nabla)\mathbf{v}$), Laplacians ($\nabla^2 \rho, \nabla^2 \mathbf{v}$), density-weighted Laplacians, velocity divergence, density-weighted divergence, and curl components.
+
+To manage the computational complexity of the massive flattened dataset (exceeding 16 million valid space-time points), a random subsample of 200,000 points was extracted and partitioned into training (80%) and testing (20%) sets. A critical preprocessing step involved the standardization of all features to zero mean and unit variance. Standardization is imperative for regularized regression; it ensures that the penalization is applied equitably across features with vastly different physical magnitudes and units, allowing the regression coefficients to reflect the true statistical importance of each physical mechanism.
+
+Equation discovery was executed using the Least Absolute Shrinkage and Selection Operator (LASSO) regression. LASSO applies an $L_1$ penalty to the regression coefficients, effectively driving the coefficients of irrelevant or redundant candidate terms to exactly zero, thereby promoting mathematical sparsity. The optimal regularization parameter ($\alpha$) was selected autonomously using 5-fold cross-validation (<code>LassoCV</code>) on the training set, minimizing the Mean Squared Error (MSE) to prevent overfitting and ensure the selection of the most robust physical terms.
+
+### 3. Discovery of the Governing Equations and Physical Interpretation
+
+The sparse regression algorithm yielded distinct, interpretable equations for the temporal evolution of the density and the three velocity components. The discovered equations, when mapped back from the standardized feature space, reveal profound and direct connections to the classical macroscopic conservation laws of fluid dynamics.
+
+#### 3.1. Mass Conservation: The Continuity Equation
+For the temporal evolution of density ($\partial \rho / \partial t$), the cross-validated LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified 5 non-zero terms out of the 43 candidates. The dominant terms, based on their standardized coefficients, are:
+*   <code>div_v</code> ($\nabla \cdot \mathbf{v}$): coefficient $\approx -5.89 \times 10^{-5}$
+*   <code>v_dot_grad_rho</code> ($\mathbf{v} \cdot \nabla \rho$): coefficient $\approx -4.83 \times 10^{-5}$
+
+The remaining three terms (<code>vz</code>, <code>dvz_dx</code>, <code>vx*vz</code>) possess coefficients that are an order of magnitude smaller and can be confidently classified as numerical artifacts arising from finite-difference truncation errors.
+
+Physically, the fundamental law of mass conservation (the continuity equation) is expressed as:
+$$ \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 $$
+Expanding the divergence term yields:
+$$ \frac{\partial \rho}{\partial t} = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given the earlier statistical observation that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully and exclusively identified exactly these two theoretical terms with the correct negative signs.
+
+It is notable that the $R^2$ score for the density equation is relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). This is not indicative of a failure in the physical model, but rather a consequence of the system's near-incompressibility. Because the density variance is extremely small ($\sim 0.002$), the temporal derivative $\partial \rho / \partial t$ is dominated by numerical differentiation noise. The signal-to-noise ratio is inherently low. Despite this noise, the $L_1$ regularization was sufficiently robust to extract the exact theoretical structure of the continuity equation.
+
+#### 3.2. Momentum Conservation: The Navier-Stokes Equations
+The models governing the velocity components demonstrated substantially stronger predictive performance, yielding $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively. While the models selected roughly 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolates three dominant physical processes that dwarf the spurious terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms are:
+*   <code>(v_dot_grad)_vx</code> ($(\mathbf{v} \cdot \nabla)v_x$): coefficient $\approx -0.0105$
+*   <code>drho_dx</code> ($\frac{\partial \rho}{\partial x}$): coefficient $\approx -0.0069$
+*   <code>lap_vx</code> ($\nabla^2 v_x$): coefficient $\approx +0.0016$
+
+This exact structural motif is perfectly replicated across the other spatial dimensions. For $v_y$, the dominant terms are $(\mathbf{v} \cdot \nabla)v_y$ ($-0.0117$), $\frac{\partial \rho}{\partial y}$ ($-0.0077$), and $\nabla^2 v_y$ ($+0.0023$). For $v_z$, they are $(\mathbf{v} \cdot \nabla)v_z$ ($-0.0111$), $\frac{\partial \rho}{\partial z}$ ($-0.0071$), and $\nabla^2 v_z$ ($+0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+1.  **Convective Acceleration:** The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+2.  **Pressure Gradient:** The classical Navier-Stokes equation features a pressure gradient term $-\frac{1}{\rho} \nabla P$. In our discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This substitution implies that the fluid obeys a barotropic or isothermal equation of state, where pressure is directly proportional to density ($P = c_s^2 \rho$, where $c_s$ is the speed of sound). Because $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$. The model correctly assigned a negative coefficient ($\approx -0.007$) to this term, indicating that fluid elements are accelerated from regions of high density (high pressure) to low density (low pressure).
+3.  **Viscous Diffusion:** The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to the fluid's kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients and dissipate kinetic energy.
+
+The presence of smaller, secondary terms (e.g., $v_x v_y$, $v_z^2$) in the final models is a known artifact of applying sparse regression to turbulent, finite-difference data. The algorithm utilizes these minor terms to fit sub-grid scale truncation errors or numerical dissipation inherent in the discrete grid, but their physical insignificance is evidenced by their highly suppressed coefficients.
+
+### 4. Model Validation and Predictive Performance
+
+The robustness and generalization capability of the discovered equations were rigorously evaluated by comparing predictions against the unseen testing dataset. The quantitative metrics demonstrate excellent stability; the Mean Squared Error (MSE) and $R^2$ scores are virtually identical between the training and testing sets for all four variables. For instance, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization successfully prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives (<code>step_5_scatter_residuals_dvx_dt_2_20260424_062131.png</code>, <code>step_5_scatter_residuals_dvy_dt_3_20260424_062131.png</code>) provide visual confirmation of the models' accuracy. For the velocity components, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity. The absence of distinct non-linear patterns in the residuals indicates that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics. As expected, the scatter plot for the density derivative (<code>step_5_scatter_residuals_drho_dt_1_20260424_062131.png</code>) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal discussed previously.
+
+Time series analysis at specific, localized spatial coordinates (e.g., the center of the domain, <code>step_5_timeseries_dvx_dt_6_20260424_062131.png</code>) further validates the temporal fidelity of the discovered equations. The predicted temporal derivatives closely track the actual finite-difference trajectories over the duration of the simulation, accurately capturing both the phase shifts and the amplitude modulations of the local temporal oscillations.
+
+### 5. Spatial Fit and Physical Term Contributions
+
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots (e.g., <code>step_6_spatial_fit_dvx_dt_2_20260424_062521.png</code>) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives. The models accurately capture the locations and magnitudes of large-scale gradient structures as well as the finer, localized turbulent eddies, proving that the discovered PDEs are valid across the entire spatial domain.
+
+Furthermore, the term contribution plots (<code>step_6_term_contrib_dvx_dt_6_20260424_062521.png</code>) offer profound insights into the spatial balance of physical forces. By isolating and plotting the spatial distribution of each individual term in the discovered Navier-Stokes equation, the dominant physical mechanisms become visually apparent. The visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the pressure gradient term ($\nabla \rho$) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases. This indicates a dynamic, localized balance between fluid inertia and pressure forces, which is a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+### 6. Conclusion
+
+In conclusion, the application of data-driven sparse regression to the provided spatial-temporal dataset successfully and autonomously uncovered the fundamental physical laws governing the system. Despite the inherent challenges of numerical noise and truncation errors associated with finite-difference approximations on discrete grids, the methodology robustly identified the theoretical structures of both the continuity equation for mass conservation and the Navier-Stokes equations for momentum conservation.
+
+The analysis revealed that the physical system behaves as a viscous, nearly incompressible fluid governed by a barotropic equation of state, where density gradients act as the primary surrogate for pressure forces. The consistency of the discovered coefficients across all three spatial dimensions, combined with rigorous cross-validation, stable residual distributions, and highly accurate spatial reconstructions, provides high confidence in the physical validity of the extracted equations. This study demonstrates the power of sparse identification techniques in bridging the gap between raw observational data and interpretable, classical physical theory.
+            
+**Respond in exactly this format**
+
+\\begin{Caption}
+<Caption>
+\\end{Caption}
+
+In <Caption> place the figure caption.
+
+###### PROMPT ENDS ########
+
+content='\\begin{Caption}\nSpatial fit of the actual (left) and predicted (right) temporal derivative of the y-component of velocity ($\\partial v\\_y / \\partial t$) at time $t=5$ and cross-section $z=0.5L$. The discovered Navier-Stokes equation model accurately reconstructs the complex, multi-scale spatial morphology of the actual turbulent flow, demonstrating excellent qualitative agreement and confirming its validity across the entire spatial domain by capturing both large-scale gradient structures and finer, localized eddies.\n\\end{Caption}' additional_kwargs={} response_metadata={'finish_reason': 'STOP', 'model_name': 'gemini-2.5-flash', 'safety_ratings': [], 'model_provider': 'google_genai'} id='lc_run--019dbfae-8172-7622-92b6-3c654b8d2a49-0' tool_calls=[] invalid_tool_calls=[] usage_metadata={'input_tokens': 4122, 'output_tokens': 1123, 'total_tokens': 5245, 'input_token_details': {'cache_read': 1873}, 'output_token_details': {'reasoning': 1009}}
+###### PROMPT BEGINS ########
+System: You are a scientist
+Human: You are provided with:
+- a report on the results of a project. 
+- a plot from the analysis of the project.
+Your task is to create a caption for the plot that will be placed in the results section of a scientific paper. 
+
+Follow these instructions:
+- Write the caption in LaTeX
+- Describe what the plot is showing and relate it to the context below
+- Use the context below to relate the content of the caption to the results section
+- Do not refer to any section or subsection in the text
+- Try to describe what we learn from the image
+- Write the caption to be as short as possible while keeping its content
+- Do not make up anything. The caption should be a description of the plot based on the context below.
+- The caption must be a single paragraph.
+- When writing the caption, take into account that the underscore symbol needs to be written as \_, otherwise it wont compile in LaTeX.
+- Caption must not include tables.
+- If using percentage symbols, use \% instead of %
+
+Context:
+### 1. Exploratory Data Analysis and Global System Statistics
+
+The initial phase of the investigation focused on characterizing the baseline statistical properties and the spatial-temporal distribution of the physical system. The dataset comprises a three-dimensional periodic domain of size $L=1$ discretized over a $128 \times 128 \times 128$ grid, capturing 10 discrete time slices. The state of the system is described by four macroscopic scalar fields: the three Cartesian components of the velocity vector ($v_x, v_y, v_z$) and the fluid density ($\rho$).
+
+An analysis of the global spatial statistics (<code>step_1_global_stats_2_20260424_060956.png</code>) reveals fundamental characteristics of the fluid's thermodynamic and kinematic state. The spatial mean of the density field remains constant at exactly $1.0$ (in arbitrary units) across all observed time slices. Furthermore, the spatial standard deviation of the density is exceptionally small, fluctuating marginally between $0.0021$ and $0.0022$. This indicates that the system operates in a nearly incompressible regime, where density variations are present but minimal relative to the mean background density.
+
+Conversely, the velocity components exhibit spatial means that are effectively zero (fluctuating on the order of $10^{-5}$), which is consistent with a closed, periodic system possessing no net global momentum. The spatial standard deviations for the velocity fields are substantially larger, remaining highly stable between $0.23$ and $0.25$ throughout the simulation duration. This stability in velocity variance implies that the total kinetic energy of the system is statistically stationary over the observed time window, characteristic of a driven or steadily decaying turbulent flow rather than an explosive instability.
+
+Visual inspection of the spatial fields via two-dimensional heatmaps (<code>step_1_heatmaps_xy_1_20260424_060956.png</code>) at a central cross-section ($z=0.5L$) corroborates these statistical findings. The visualizations display complex, multi-scale spatial structures typical of fluid turbulence. Despite the low variance in density, distinct coherent structures and gradient fields are visible, indicating that the small density fluctuations are dynamically coupled to the velocity field. The histograms of the variables (<code>step_1_histograms_3_20260424_060956.png</code>) further confirm that the velocity components follow approximately Gaussian distributions centered at zero, while the density is tightly clustered around its mean of 1.0, typical of weakly compressible turbulent flows.
+
+### 2. Feature Engineering and Sparse Regression Methodology
+
+To discover the underlying partial differential equations (PDEs) governing the system's evolution, a data-driven sparse identification framework was employed. The objective was to model the local temporal derivative of each state variable as a parsimonious linear combination of candidate spatial operators.
+
+The methodology relied on finite difference approximations to compute the necessary derivatives. Utilizing the periodic boundary conditions, second-order central difference schemes were applied to calculate first-order spatial derivatives, second-order unmixed derivatives (Laplacians), the divergence of the velocity field ($\nabla \cdot \mathbf{v}$), and the components of the vorticity/curl ($\nabla \times \mathbf{v}$). Temporal derivatives ($\partial / \partial t$) were similarly approximated using a central difference scheme across the time dimension, yielding valid temporal targets for the intermediate time slices ($t=1$ through $t=8$). The spatial distribution of these computed derivatives (e.g., <code>step_2_rho_dx_xy_1_20260424_061218.png</code>) confirmed the presence of well-resolved, continuous gradient fields without severe grid-scale oscillations.
+
+A comprehensive feature library was subsequently constructed, encompassing 43 candidate terms for each point in space and time. This library included the original state variables, quadratic non-linearities (e.g., $\rho^2, v_x v_y$), first-order spatial gradients, full convective acceleration terms (e.g., $\mathbf{v} \cdot \nabla \rho$, $(\mathbf{v} \cdot \nabla)\mathbf{v}$), Laplacians ($\nabla^2 \rho, \nabla^2 \mathbf{v}$), density-weighted Laplacians, velocity divergence, density-weighted divergence, and curl components.
+
+To manage the computational complexity of the massive flattened dataset (exceeding 16 million valid space-time points), a random subsample of 200,000 points was extracted and partitioned into training (80%) and testing (20%) sets. A critical preprocessing step involved the standardization of all features to zero mean and unit variance. Standardization is imperative for regularized regression; it ensures that the penalization is applied equitably across features with vastly different physical magnitudes and units, allowing the regression coefficients to reflect the true statistical importance of each physical mechanism.
+
+Equation discovery was executed using the Least Absolute Shrinkage and Selection Operator (LASSO) regression. LASSO applies an $L_1$ penalty to the regression coefficients, effectively driving the coefficients of irrelevant or redundant candidate terms to exactly zero, thereby promoting mathematical sparsity. The optimal regularization parameter ($\alpha$) was selected autonomously using 5-fold cross-validation (<code>LassoCV</code>) on the training set, minimizing the Mean Squared Error (MSE) to prevent overfitting and ensure the selection of the most robust physical terms.
+
+### 3. Discovery of the Governing Equations and Physical Interpretation
+
+The sparse regression algorithm yielded distinct, interpretable equations for the temporal evolution of the density and the three velocity components. The discovered equations, when mapped back from the standardized feature space, reveal profound and direct connections to the classical macroscopic conservation laws of fluid dynamics.
+
+#### 3.1. Mass Conservation: The Continuity Equation
+For the temporal evolution of density ($\partial \rho / \partial t$), the cross-validated LASSO model selected an optimal regularization parameter of $\alpha = 10^{-5}$ and identified 5 non-zero terms out of the 43 candidates. The dominant terms, based on their standardized coefficients, are:
+*   <code>div_v</code> ($\nabla \cdot \mathbf{v}$): coefficient $\approx -5.89 \times 10^{-5}$
+*   <code>v_dot_grad_rho</code> ($\mathbf{v} \cdot \nabla \rho$): coefficient $\approx -4.83 \times 10^{-5}$
+
+The remaining three terms (<code>vz</code>, <code>dvz_dx</code>, <code>vx*vz</code>) possess coefficients that are an order of magnitude smaller and can be confidently classified as numerical artifacts arising from finite-difference truncation errors.
+
+Physically, the fundamental law of mass conservation (the continuity equation) is expressed as:
+$$ \frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 $$
+Expanding the divergence term yields:
+$$ \frac{\partial \rho}{\partial t} = - \rho (\nabla \cdot \mathbf{v}) - \mathbf{v} \cdot \nabla \rho $$
+Given the earlier statistical observation that the density field is nearly uniform ($\rho \approx 1.0$), the term $\rho (\nabla \cdot \mathbf{v})$ is numerically indistinguishable from $\nabla \cdot \mathbf{v}$. The sparse regression model successfully and exclusively identified exactly these two theoretical terms with the correct negative signs.
+
+It is notable that the $R^2$ score for the density equation is relatively low (Train $R^2 \approx 0.161$, Test $R^2 \approx 0.166$). This is not indicative of a failure in the physical model, but rather a consequence of the system's near-incompressibility. Because the density variance is extremely small ($\sim 0.002$), the temporal derivative $\partial \rho / \partial t$ is dominated by numerical differentiation noise. The signal-to-noise ratio is inherently low. Despite this noise, the $L_1$ regularization was sufficiently robust to extract the exact theoretical structure of the continuity equation.
+
+#### 3.2. Momentum Conservation: The Navier-Stokes Equations
+The models governing the velocity components demonstrated substantially stronger predictive performance, yielding $R^2$ scores of $0.685$, $0.733$, and $0.588$ for $v_x$, $v_y$, and $v_z$, respectively. While the models selected roughly 30 non-zero terms for each component, an analysis of the coefficient magnitudes clearly isolates three dominant physical processes that dwarf the spurious terms.
+
+For the $x$-component of velocity ($\partial v_x / \partial t$), the primary terms are:
+*   <code>(v_dot_grad)_vx</code> ($(\mathbf{v} \cdot \nabla)v_x$): coefficient $\approx -0.0105$
+*   <code>drho_dx</code> ($\frac{\partial \rho}{\partial x}$): coefficient $\approx -0.0069$
+*   <code>lap_vx</code> ($\nabla^2 v_x$): coefficient $\approx +0.0016$
+
+This exact structural motif is perfectly replicated across the other spatial dimensions. For $v_y$, the dominant terms are $(\mathbf{v} \cdot \nabla)v_y$ ($-0.0117$), $\frac{\partial \rho}{\partial y}$ ($-0.0077$), and $\nabla^2 v_y$ ($+0.0023$). For $v_z$, they are $(\mathbf{v} \cdot \nabla)v_z$ ($-0.0111$), $\frac{\partial \rho}{\partial z}$ ($-0.0071$), and $\nabla^2 v_z$ ($+0.0009$).
+
+These discovered terms correspond precisely to the incompressible Navier-Stokes momentum equation:
+$$ \frac{\partial \mathbf{v}}{\partial t} = - (\mathbf{v} \cdot \nabla)\mathbf{v} - \frac{1}{\rho} \nabla P + \nu \nabla^2 \mathbf{v} $$
+1.  **Convective Acceleration:** The term $-(\mathbf{v} \cdot \nabla)\mathbf{v}$ represents the non-linear advection of momentum. The model correctly identified this term with a negative coefficient of approximately $-0.011$ across all three dimensions.
+2.  **Pressure Gradient:** The classical Navier-Stokes equation features a pressure gradient term $-\frac{1}{\rho} \nabla P$. In our discovered equations, this is represented by the gradient of the density field ($-\nabla \rho$). This substitution implies that the fluid obeys a barotropic or isothermal equation of state, where pressure is directly proportional to density ($P = c_s^2 \rho$, where $c_s$ is the speed of sound). Because $\rho \approx 1$, the term $-\frac{1}{\rho} \nabla P$ simplifies to $-c_s^2 \nabla \rho$. The model correctly assigned a negative coefficient ($\approx -0.007$) to this term, indicating that fluid elements are accelerated from regions of high density (high pressure) to low density (low pressure).
+3.  **Viscous Diffusion:** The term $\nabla^2 \mathbf{v}$ represents the diffusion of momentum due to the fluid's kinematic viscosity ($\nu$). The model correctly identified the Laplacian operator with a positive coefficient, indicating that viscosity acts to smooth out velocity gradients and dissipate kinetic energy.
+
+The presence of smaller, secondary terms (e.g., $v_x v_y$, $v_z^2$) in the final models is a known artifact of applying sparse regression to turbulent, finite-difference data. The algorithm utilizes these minor terms to fit sub-grid scale truncation errors or numerical dissipation inherent in the discrete grid, but their physical insignificance is evidenced by their highly suppressed coefficients.
+
+### 4. Model Validation and Predictive Performance
+
+The robustness and generalization capability of the discovered equations were rigorously evaluated by comparing predictions against the unseen testing dataset. The quantitative metrics demonstrate excellent stability; the Mean Squared Error (MSE) and $R^2$ scores are virtually identical between the training and testing sets for all four variables. For instance, the $v_y$ model achieved a Train MSE of $2.74 \times 10^{-5}$ and a Test MSE of $2.76 \times 10^{-5}$, confirming that the LASSO regularization successfully prevented overfitting.
+
+Scatter plots comparing the actual finite-difference temporal derivatives against the model-predicted temporal derivatives (<code>step_5_scatter_residuals_dvx_dt_2_20260424_062131.png</code>, <code>step_5_scatter_residuals_dvy_dt_3_20260424_062131.png</code>) provide visual confirmation of the models' accuracy. For the velocity components, the data points align tightly along the identity diagonal. The corresponding residual plots (residuals vs. predicted values) show that the errors are symmetrically distributed around zero and exhibit homoscedasticity. The absence of distinct non-linear patterns in the residuals indicates that the chosen linear combination of non-linear spatial features is structurally sufficient to capture the system's dynamics. As expected, the scatter plot for the density derivative (<code>step_5_scatter_residuals_drho_dt_1_20260424_062131.png</code>) is more diffuse, visually reflecting the noise-dominated nature of the $\partial \rho / \partial t$ signal discussed previously.
+
+Time series analysis at specific, localized spatial coordinates (e.g., the center of the domain, <code>step_5_timeseries_dvx_dt_6_20260424_062131.png</code>) further validates the temporal fidelity of the discovered equations. The predicted temporal derivatives closely track the actual finite-difference trajectories over the duration of the simulation, accurately capturing both the phase shifts and the amplitude modulations of the local temporal oscillations.
+
+### 5. Spatial Fit and Physical Term Contributions
+
+To assess the spatial accuracy of the discovered equations, the actual and predicted temporal derivatives were reconstructed and visualized on a two-dimensional plane ($z=0.5L$) at a representative intermediate time slice ($t=5$). The spatial fit plots (e.g., <code>step_6_spatial_fit_dvx_dt_2_20260424_062521.png</code>) demonstrate exceptional qualitative agreement. The predicted fields successfully reconstruct the complex, multi-scale spatial morphology of the actual temporal derivatives. The models accurately capture the locations and magnitudes of large-scale gradient structures as well as the finer, localized turbulent eddies, proving that the discovered PDEs are valid across the entire spatial domain.
+
+Furthermore, the term contribution plots (<code>step_6_term_contrib_dvx_dt_6_20260424_062521.png</code>) offer profound insights into the spatial balance of physical forces. By isolating and plotting the spatial distribution of each individual term in the discovered Navier-Stokes equation, the dominant physical mechanisms become visually apparent. The visualizations reveal that the convective acceleration term ($(\mathbf{v} \cdot \nabla)\mathbf{v}$) and the pressure gradient term ($\nabla \rho$) exhibit similar spatial scales and large magnitudes. Crucially, these two fields often display opposing spatial phases. This indicates a dynamic, localized balance between fluid inertia and pressure forces, which is a hallmark of high Reynolds number turbulent flows. In contrast, the viscous diffusion term ($\nabla^2 \mathbf{v}$) operates predominantly on smaller spatial scales with lower overall magnitude, acting to smooth out the sharpest velocity gradients generated by the convective non-linearity.
+
+### 6. Conclusion
+
+In conclusion, the application of data-driven sparse regression to the provided spatial-temporal dataset successfully and autonomously uncovered the fundamental physical laws governing the system. Despite the inherent challenges of numerical noise and truncation errors associated with finite-difference approximations on discrete grids, the methodology robustly identified the theoretical structures of both the continuity equation for mass conservation and the Navier-Stokes equations for momentum conservation.
+
+The analysis revealed that the physical system behaves as a viscous, nearly incompressible fluid governed by a barotropic equation of state, where density gradients act as the primary surrogate for pressure forces. The consistency of the discovered coefficients across all three spatial dimensions, combined with rigorous cross-validation, stable residual distributions, and highly accurate spatial reconstructions, provides high confidence in the physical validity of the extracted equations. This study demonstrates the power of sparse identification techniques in bridging the gap between raw observational data and interpretable, classical physical theory.
+            
+**Respond in exactly this format**
+
+\\begin{Caption}
+<Caption>
+\\end{Caption}
+
+In <Caption> place the figure caption.
+
+###### PROMPT ENDS ########
+
+content='\\begin{Caption}\nThis plot displays the spatial distribution of individual term contributions to the temporal derivative of the z-component of velocity ($\\partial v\\_z / \\partial t$) at time $t=5$ and cross-section $z=0.5L$. These visualizations, derived from the discovered Navier-Stokes equation, reveal the spatial balance of physical forces. The dominant terms, including convective acceleration ($(\\mathbf{v} \\cdot \\nabla)v\\_z$), the density gradient acting as a pressure gradient surrogate ($\\partial \\rho / \\partial z$), and viscous diffusion ($\\nabla^2 v\\_z$), exhibit distinct spatial patterns. Convective acceleration and pressure gradient terms show similar spatial scales and large magnitudes, often displaying opposing spatial phases, indicating a dynamic, localized balance between fluid inertia and pressure forces. The viscous diffusion term operates on smaller spatial scales with lower magnitudes, smoothing velocity gradients.\n\\end{Caption}' additional_kwargs={} response_metadata={'finish_reason': 'STOP', 'model_name': 'gemini-2.5-flash', 'safety_ratings': [], 'model_provider': 'google_genai'} id='lc_run--019dbfae-a3e7-7520-be23-bc212c71f6fc-0' tool_calls=[] invalid_tool_calls=[] usage_metadata={'input_tokens': 4122, 'output_tokens': 2291, 'total_tokens': 6413, 'input_token_details': {'cache_read': 1740}, 'output_token_details': {'reasoning': 2102}}

@@ -1,0 +1,20 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+The pursuit of fundamental physical laws, often expressed as partial differential equations (PDEs), is central to scientific understanding and technological advancement. These laws provide predictive power, enable control over complex systems, and offer deep theoretical insights across diverse fields, from cosmology to biology. Historically, the discovery of such laws has relied on a combination of theoretical intuition, hypothesis generation, and meticulous experimental validation. However, the advent of high-resolution spatio-temporal data from advanced simulations and experimental techniques presents an unprecedented opportunity to complement these traditional approaches with data-driven methodologies.
+
+A significant challenge in this data-rich era is the autonomous extraction of interpretable physical laws directly from complex, high-dimensional datasets. Given a vast array of measurements describing a system's evolution in space and time, the core problem lies in systematically identifying the most parsimonious set of mathematical terms that accurately describe its dynamics, often without extensive prior knowledge of the underlying equations. This task is particularly formidable due to the inherent non-linearities, coupling between multiple variables, and the immense search space of potential candidate terms. For instance, in fluid dynamics, while the Navier-Stokes equations are well-established, demonstrating the capability of data-driven methods to recover such known physics is a crucial step towards applying these techniques to discover unknown laws in more complex or novel physical regimes where theoretical frameworks may be incomplete.
+
+This study addresses this challenge by employing a data-driven sparse regression framework to discover the governing partial differential equations from spatio-temporal data of a simulated fluid system. Our methodology is founded on the principle of parsimony, aiming to identify the simplest possible model that robustly explains the observed data. We begin by processing raw spatio-temporal data, which includes density and three-component velocity fields, to accurately compute both spatial and temporal derivatives using finite differences with periodic boundary conditions. Subsequently, a comprehensive library of candidate mathematical terms is constructed, encompassing linear, non-linear, and differential operators that could potentially govern the system's evolution. To identify the most relevant terms from this extensive library, we utilize the Least Absolute Shrinkage and Selection Operator (LASSO) regression. This technique inherently promotes sparsity by driving the coefficients of irrelevant terms to zero, thereby yielding a parsimonious and interpretable model. The optimal regularization parameter for LASSO is objectively determined through cross-validation, ensuring robust model selection and preventing overfitting. The identified equations are then rigorously validated through quantitative metrics and qualitative analyses, assessing their accuracy, generalization capability on unseen data, and consistency with established physical principles.
+
+By applying this sparse identification technique to a simulated fluid system, we demonstrate its efficacy in autonomously extracting interpretable physical laws. The successful recovery of equations consistent with classical fluid dynamics theory, specifically terms aligning with the continuity equation for density and the incompressible Navier-Stokes equations for velocity components, serves as a crucial validation of the methodology. This work contributes to the broader goal of automated scientific discovery, offering a powerful and objective tool to accelerate the formulation of predictive models and deepen our understanding of complex physical phenomena directly from data, thereby bridging the gap between raw observations and fundamental theoretical insights.
+
+\end{document}
+                

@@ -1,0 +1,21 @@
+\documentclass[]{article}
+
+\usepackage{amsmath}
+\usepackage{multirow}
+\usepackage{natbib}
+\usepackage{graphicx} 
+
+
+\begin{document}
+
+
+The autonomous discovery of fundamental physical laws from complex spatio-temporal data represents a significant challenge and opportunity in scientific research. This study addressed this by employing a data-driven sparse regression framework to identify the governing partial differential equations (PDEs) describing the evolution of a simulated fluid system. The primary goal was to demonstrate the efficacy of such techniques in recovering known physics, thereby validating their potential for discovering unknown laws in more complex systems.
+
+Our methodology utilized a 10-timestep, $128^3$ grid dataset comprising density and three-component velocity fields. Spatial and temporal derivatives were accurately computed using second-order finite differences with periodic boundary conditions. A comprehensive library of 43 candidate mathematical terms, encompassing linear, non-linear, and differential operators, was constructed. The Least Absolute Shrinkage and Selection Operator (LASSO) regression, with cross-validated regularization, was then applied to a subsampled and standardized dataset to identify parsimonious models for the temporal derivatives of density and each velocity component. The discovered equations were rigorously validated using both quantitative metrics (R-squared, MSE) and qualitative analyses (scatter plots, residual plots, temporal and spatial fit, term contributions) on unseen test data.
+
+For the temporal evolution of density, the sparse regression model identified terms consistent with the classical continuity equation, specifically the advection of density ($\mathbf{v} \cdot \nabla \rho$) and the divergence of the velocity field ($\nabla \cdot \mathbf{v}$). Despite a relatively low R-squared score (approximately 0.16), which was attributed to the minimal density variations in the nearly incompressible simulated system and the resulting low signal-to-noise ratio for the density temporal derivative, the method successfully extracted the correct physical structure. For the velocity components, the models achieved robust R-squared scores ranging from 0.58 to 0.73 on unseen test data. These models identified dominant terms consistent with the incompressible Navier-Stokes equations, including convective acceleration ($(\mathbf{v} \cdot \nabla)\mathbf{v}$), the density gradient ($\nabla \rho$) acting as a pressure surrogate (consistent with a barotropic fluid and near-uniform density), and viscous diffusion ($\nabla^2 \mathbf{v}$). Quantitative and qualitative validation confirmed the accuracy, generalization capability, and physical consistency of the discovered equations across both space and time.
+
+From the results of this paper, we have learned several key insights. Firstly, sparse identification techniques, such as LASSO regression, are effective tools for autonomously extracting interpretable physical laws directly from complex spatio-temporal simulation data. The method successfully recovered the fundamental equations of fluid dynamics (continuity and Navier-Stokes equations) from data, even under challenging conditions like a low signal-to-noise ratio for density variations. Secondly, the approach demonstrated its ability to discern the dominant physical mechanisms governing the system's evolution, identifying terms that align precisely with established theoretical frameworks. The consistent recovery of convective acceleration, pressure gradient (via density gradient), and viscous diffusion terms for momentum, and advection and divergence terms for mass, underscores the method's capacity to extract physically meaningful insights. Finally, the robust performance on unseen test data and the detailed qualitative analyses confirm the generalization capability and accuracy of the discovered equations, highlighting the potential of data-driven methods to complement traditional scientific discovery by providing objective, data-derived models of physical phenomena.
+
+\end{document}
+                

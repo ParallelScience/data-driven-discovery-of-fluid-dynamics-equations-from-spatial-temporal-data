@@ -1,0 +1,9 @@
+{
+  "primary_category": "physics.flu-dyn",
+  "secondary_categories": [
+    "physics.comp-ph",
+    "physics.data-an",
+    "cs.LG"
+  ],
+  "justification": "The paper focuses on the discovery of fluid dynamics equations (Navier-Stokes) from data, which is the core subject of physics.flu-dyn. It utilizes computational simulation and numerical methods (physics.comp-ph), data-driven sparse regression techniques (physics.data-an), and machine learning methodologies (cs.LG)."
+}
